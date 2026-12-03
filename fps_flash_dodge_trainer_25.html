@@ -1,0 +1,2755 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FLASH DODGE TRAINER // HAVEN B MAIN</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Three.js (3D描画) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <!-- Tone.js (効果音合成) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <!-- Google Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;700;900&family=Rajdhani:wght@600;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root {
+            --val-red: #ff4655;
+            --val-dark: #0f1923;
+        }
+
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background-color: var(--val-dark);
+            color: #ece8e1;
+            font-family: 'Noto Sans JP', sans-serif;
+            user-select: none;
+        }
+
+        .font-tech {
+            font-family: 'Rajdhani', sans-serif;
+        }
+
+        #game-canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            z-index: 1;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* フラッシュ被弾時のホワイトアウト演出 */
+        #flash-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 25;
+            opacity: 0;
+            background: radial-gradient(circle at center, #ffffff 60%, #fff8eb 100%);
+            will-change: opacity;
+        }
+
+        /* クロスヘア */
+        #crosshair {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            pointer-events: none;
+            z-index: 15;
+            display: none;
+        }
+
+        .ch-line {
+            position: absolute;
+            background-color: #00ffcc;
+            box-shadow: 0 0 2px rgba(0, 0, 0, 0.9);
+        }
+
+        .ch-dot {
+            position: absolute;
+            width: 4px;
+            height: 4px;
+            left: -2px;
+            top: -2px;
+            border-radius: 50%;
+            background-color: #00ffcc;
+            box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.95);
+        }
+
+        .ch-btn.active {
+            background-color: rgba(255, 70, 85, 0.25);
+            border-color: var(--val-red);
+            color: #ffffff;
+        }
+
+        .diff-btn {
+            transition: all 0.15s ease;
+        }
+
+        .diff-btn.active {
+            border-color: var(--val-red);
+            background-color: rgba(255, 70, 85, 0.22);
+            color: #ffffff;
+            box-shadow: 0 0 12px rgba(255, 70, 85, 0.25);
+        }
+
+        /* カスタムスライダー */
+        input[type="range"] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: #2b3a4a;
+            height: 6px;
+            border-radius: 4px;
+            outline: none;
+        }
+
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: var(--val-red);
+            cursor: pointer;
+        }
+
+        /* キャラ選択カード */
+        .agent-card {
+            transition: all 0.15s ease;
+            border: 2px solid transparent;
+        }
+
+        .agent-card.selected {
+            border-color: var(--val-red);
+            background-color: rgba(255, 70, 85, 0.16);
+            box-shadow: 0 0 15px rgba(255, 70, 85, 0.25);
+        }
+
+        /* スタートボタン */
+        .btn-tactical {
+            background: linear-gradient(135deg, #ff4655 0%, #d93442 100%);
+            box-shadow: 0 4px 15px rgba(255, 70, 85, 0.4);
+            transition: all 0.15s ease;
+        }
+
+        .btn-tactical:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 6px 20px rgba(255, 70, 85, 0.6);
+            filter: brightness(1.08);
+        }
+
+        .btn-tactical:active {
+            transform: translateY(1px);
+        }
+
+        @keyframes popFeedback {
+            0% { transform: translate(-50%, -18px) scale(0.85); opacity: 0; }
+            15% { transform: translate(-50%, 0) scale(1.04); opacity: 1; }
+            85% { transform: translate(-50%, 0) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -8px) scale(0.95); opacity: 0; }
+        }
+
+        .animate-feedback {
+            animation: popFeedback 1.4s ease forwards;
+        }
+
+        /* 10〜100キル特別演出オーバーレイ */
+        #milestone-overlay {
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            z-index: 22;
+            opacity: 0;
+            transition: opacity 0.25s ease;
+        }
+
+        @keyframes milestoneBannerPop {
+            0% { transform: translate(-50%, -50%) scale(0.7); opacity: 0; }
+            14% { transform: translate(-50%, -50%) scale(1.06); opacity: 1; }
+            82% { transform: translate(-50%, -50%) scale(1); opacity: 1; }
+            100% { transform: translate(-50%, -56%) scale(0.96); opacity: 0; }
+        }
+
+        .animate-milestone-banner {
+            animation: milestoneBannerPop 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes rainbowBorderShift {
+            0% { filter: hue-rotate(0deg); }
+            100% { filter: hue-rotate(360deg); }
+        }
+
+        .animate-rainbow {
+            animation: rainbowBorderShift 1.6s linear infinite;
+        }
+
+        /* キル時の褒め言葉・励まし言葉ポップアップ演出 */
+        @keyframes praisePop {
+            0% { transform: translateY(14px) scale(0.82); opacity: 0; }
+            14% { transform: translateY(0) scale(1.04); opacity: 1; }
+            80% { transform: translateY(0) scale(1); opacity: 1; }
+            100% { transform: translateY(-10px) scale(0.96); opacity: 0; }
+        }
+
+        .animate-praise {
+            animation: praisePop 2.1s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3Dキャンバス -->
+    <div id="game-canvas-container"></div>
+
+    <!-- フラッシュ被弾ホワイトアウト -->
+    <div id="flash-overlay"></div>
+
+    <!-- 10〜100キル特別演出オーバーレイ（画面外周オーラ＆称号バナー） -->
+    <div id="milestone-overlay"></div>
+    <div id="milestone-banner-container" class="fixed top-[26%] left-1/2 pointer-events-none z-35"></div>
+
+    <!-- キル時の画面隅ランダム褒め言葉コンテナ -->
+    <div id="praise-container" class="fixed inset-0 pointer-events-none z-20 overflow-hidden"></div>
+
+    <!-- クロスヘア -->
+    <div id="crosshair">
+        <div id="ch-cross">
+            <div class="ch-line" style="width: 2px; height: 7px; left: -1px; top: -11px;"></div>
+            <div class="ch-line" style="width: 2px; height: 7px; left: -1px; top: 4px;"></div>
+            <div class="ch-line" style="width: 7px; height: 2px; left: -11px; top: -1px;"></div>
+            <div class="ch-line" style="width: 7px; height: 2px; left: 4px; top: -1px;"></div>
+        </div>
+        <div id="ch-dot" class="hidden">
+            <div class="ch-dot"></div>
+        </div>
+    </div>
+
+    <!-- プレイ中HUD -->
+    <div id="hud" class="fixed inset-0 pointer-events-none z-10 hidden flex-col justify-between p-4 sm:p-6">
+        <!-- 上部バー -->
+        <div class="flex justify-between items-start w-full gap-2">
+            <!-- 左上：マップ＆キャラ情報 -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-lg">
+                <div class="flex items-center gap-2">
+                    <div class="text-[10px] text-amber-400 font-tech font-bold tracking-widest uppercase">MAP: HAVEN // B MAIN</div>
+                    <span id="hud-dir-badge" class="px-1.5 py-0.5 text-[10px] font-tech font-bold rounded border bg-cyan-500/20 text-cyan-300 border-cyan-500/40">RANDOM SIDE</span>
+                </div>
+                <div id="hud-agent-name" class="text-base sm:text-lg font-bold text-white flex items-center gap-2">
+                    <span class="w-2.5 h-2.5 rounded-full bg-orange-500 inline-block"></span>
+                    フェニックス (カーブボール)
+                </div>
+                <div id="hud-sens-info" class="text-xs text-cyan-400 font-tech mt-0.5">SENS: 0.350 | 180°: 23.33 cm</div>
+            </div>
+
+            <!-- 中央上：スコアボード -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-5 py-2.5 shadow-lg flex items-center gap-5">
+                <div class="text-center">
+                    <div class="text-[11px] text-slate-400 font-tech tracking-wider">SCORE</div>
+                    <div id="hud-score" class="text-2xl font-bold font-tech text-emerald-400">0</div>
+                </div>
+                <div class="w-px h-8 bg-slate-700"></div>
+                <div class="text-center">
+                    <div class="text-[11px] text-slate-400 font-tech tracking-wider">BEST</div>
+                    <div id="hud-best" class="text-2xl font-bold font-tech text-amber-400">0</div>
+                </div>
+                <div class="w-px h-8 bg-slate-700"></div>
+                <div class="text-center">
+                    <div class="text-[11px] text-slate-400 font-tech tracking-wider">DODGE RATE</div>
+                    <div id="hud-rate" class="text-2xl font-bold font-tech text-white">0%</div>
+                </div>
+            </div>
+
+            <!-- 右上：操作ガイド＆戻るボタン -->
+            <div class="bg-slate-900/80 backdrop-blur-md border border-slate-700/80 rounded-xl px-4 py-2.5 shadow-lg text-right pointer-events-auto">
+                <div class="text-xs text-slate-300 hidden sm:block"><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-tech">ESC</kbd> 設定・ポーズ</div>
+                <div class="text-xs text-slate-400 mt-1 hidden sm:block"><kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-tech">A</kbd> <kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-tech">D</kbd> 左右横移動 / <kbd class="bg-slate-700 px-1.5 py-0.5 rounded text-white font-tech">左クリック</kbd> 射撃</div>
+                <button id="btn-pause" type="button" class="mt-1.5 px-2.5 py-1 text-[11px] font-bold bg-slate-700 hover:bg-slate-600 text-white rounded border border-slate-500 cursor-pointer">
+                    メニューへ戻る
+                </button>
+            </div>
+        </div>
+
+        <!-- 判定フィードバック -->
+        <div id="feedback-container" class="fixed top-[62%] left-1/2 pointer-events-none z-30"></div>
+
+        <!-- 下部ガイド -->
+        <div class="flex flex-col items-center gap-2 mb-2">
+            <div id="hud-status-banner" class="bg-slate-900/85 border border-slate-700 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide text-slate-200 shadow-lg">
+                Bサイト入口中央に置きエイムして待機...
+            </div>
+            <div class="bg-slate-900/70 border border-slate-800 rounded-lg px-3 py-1 text-xs font-tech text-slate-400">
+                YAW OFFSET: <span id="hud-yaw-deg" class="text-white font-bold">0°</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- メニュー＆設定オーバーレイ -->
+    <div id="menu-overlay" class="fixed inset-0 z-30 bg-slate-950/85 backdrop-blur-md flex items-start sm:items-center justify-center p-3 sm:p-5 overflow-y-auto">
+        <div class="w-full max-w-4xl bg-slate-900 border border-slate-700/80 rounded-2xl shadow-2xl overflow-hidden my-auto">
+            <!-- ヘッダー -->
+            <div class="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 px-5 py-4 border-b border-slate-700/80 flex flex-wrap justify-between items-center gap-3">
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <span class="px-2 py-0.5 text-[11px] font-tech font-bold bg-rose-500/20 text-rose-400 border border-rose-500/40 rounded uppercase tracking-wider">PROTOTYPE v0.8</span>
+                        <span class="px-2 py-0.5 text-[11px] font-tech font-bold bg-amber-500/20 text-amber-300 border border-amber-500/40 rounded uppercase tracking-wider">HAVEN Bメイン</span>
+                        <span class="text-xs text-slate-400">VALORANT基準 感度・FOV 103°</span>
+                    </div>
+                    <h1 class="text-2xl sm:text-3xl font-black font-tech tracking-wider text-white mt-1">
+                        FLASH DODGE <span class="text-[#ff4655]">TRAINER</span>
+                    </h1>
+                </div>
+                <div class="flex items-center gap-2.5">
+                    <button id="btn-reset-stats" type="button" class="px-3 py-2 text-xs font-bold text-slate-300 hover:text-white bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded-lg transition cursor-pointer">
+                        スコアをリセット
+                    </button>
+                    <button id="btn-start" type="button" class="btn-tactical px-6 py-2.5 rounded-xl font-bold text-white tracking-wider flex items-center gap-2 text-sm sm:text-base cursor-pointer">
+                        <svg class="w-5 h-5" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"/></svg>
+                        練習を開始する
+                    </button>
+                </div>
+            </div>
+
+            <!-- コンテンツ本体 -->
+            <div class="p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+                <!-- 左カラム：感度・環境補正 -->
+                <div class="lg:col-span-5 flex flex-col gap-4">
+                    <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-4 space-y-4">
+                        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                            <svg class="w-4 h-4 text-[#ff4655]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4"/></svg>
+                            マウス感度・振り向き設定
+                        </h2>
+
+                        <!-- ゲーム内感度 -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs text-slate-300 font-bold" for="input-sens">ゲーム内感度 (VALORANT基準)</label>
+                                <input type="number" id="input-sens" value="0.350" step="0.001" min="0.01" max="5.0"
+                                    class="w-24 bg-slate-900 border border-slate-600 rounded-md px-2 py-1 text-right text-sm font-tech font-bold text-white focus:outline-none focus:border-rose-500">
+                            </div>
+                            <input type="range" id="slider-sens" min="0.05" max="1.5" step="0.005" value="0.35" class="w-full">
+                        </div>
+
+                        <!-- マウスDPI -->
+                        <div>
+                            <div class="flex justify-between items-center mb-1.5">
+                                <label class="text-xs text-slate-300 font-bold" for="input-dpi">マウス DPI (振り向き計算用)</label>
+                                <input type="number" id="input-dpi" value="800" step="50" min="100" max="6400"
+                                    class="w-20 bg-slate-900 border border-slate-600 rounded-md px-2 py-1 text-right text-sm font-tech font-bold text-white focus:outline-none focus:border-rose-500">
+                            </div>
+                            <div class="flex gap-1.5 mt-1">
+                                <button type="button" class="dpi-preset flex-1 py-1 text-xs font-tech bg-slate-700/70 hover:bg-slate-600 rounded text-slate-200 cursor-pointer" data-dpi="400">400</button>
+                                <button type="button" class="dpi-preset flex-1 py-1 text-xs font-tech bg-slate-700/70 hover:bg-slate-600 rounded text-slate-200 cursor-pointer" data-dpi="800">800</button>
+                                <button type="button" class="dpi-preset flex-1 py-1 text-xs font-tech bg-slate-700/70 hover:bg-slate-600 rounded text-slate-200 cursor-pointer" data-dpi="1600">1600</button>
+                                <button type="button" class="dpi-preset flex-1 py-1 text-xs font-tech bg-slate-700/70 hover:bg-slate-600 rounded text-slate-200 cursor-pointer" data-dpi="3200">3200</button>
+                            </div>
+                        </div>
+
+                        <!-- 振り向き＆eDPI表示 -->
+                        <div class="grid grid-cols-2 gap-3 pt-3 border-t border-slate-700/70">
+                            <div class="bg-slate-900/80 rounded-lg p-2.5 text-center border border-slate-700/50">
+                                <div class="text-[10px] text-slate-400 font-tech uppercase">振り向き (180° / 360°)</div>
+                                <div id="calc-cm180" class="text-lg font-bold font-tech text-cyan-400">23.33 cm</div>
+                                <div id="calc-cm360" class="text-[10px] font-tech text-slate-400">360°: 46.65 cm</div>
+                            </div>
+                            <div class="bg-slate-900/80 rounded-lg p-2.5 text-center border border-slate-700/50 flex flex-col justify-center">
+                                <div class="text-[10px] text-slate-400 font-tech uppercase">eDPI (m_yaw: 0.07)</div>
+                                <div id="calc-edpi" class="text-xl font-bold font-tech text-amber-400">280</div>
+                            </div>
+                        </div>
+
+                        <!-- 環境・ブラウザ感度補正 -->
+                        <div class="pt-3 border-t border-slate-700/70 space-y-2.5">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="text-xs font-bold text-amber-300">環境・ブラウザ感度補正</span>
+                                <span id="env-info-badge" class="text-[10px] font-tech text-slate-400">検出中...</span>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-2">
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-1" for="select-scale-mode">OS拡大率 / 倍率補正</label>
+                                    <select id="select-scale-mode" class="w-full bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-rose-500">
+                                        <option value="none">補正なし (×1.00)</option>
+                                        <option value="auto_mul">自動倍率を掛ける (×DPR)</option>
+                                        <option value="auto_div">自動倍率で割る (÷DPR)</option>
+                                        <option value="1.25">125%環境用 (×1.25)</option>
+                                        <option value="1.5">150%環境用 (×1.50)</option>
+                                        <option value="0.8">125%縮小補正 (×0.80)</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label class="block text-[10px] text-slate-400 mb-1" for="select-win-speed">Windowsポインター速度</label>
+                                    <select id="select-win-speed" class="w-full bg-slate-900 border border-slate-600 rounded px-2 py-1 text-[11px] text-slate-200 focus:outline-none focus:border-rose-500">
+                                        <option value="0.03125">1/20 (0.031x)</option>
+                                        <option value="0.0625">2/20 (0.063x)</option>
+                                        <option value="0.125">3/20 (0.125x)</option>
+                                        <option value="0.25">4/20 (0.25x)</option>
+                                        <option value="0.375">5/20 (0.375x)</option>
+                                        <option value="0.5">6/20 (0.50x)</option>
+                                        <option value="0.625">7/20 (0.625x)</option>
+                                        <option value="0.75">8/20 (0.75x)</option>
+                                        <option value="0.875">9/20 (0.875x)</option>
+                                        <option value="1.0" selected>10/20 (標準 1.0x)</option>
+                                        <option value="1.25">11/20 (1.25x)</option>
+                                        <option value="1.5">12/20 (1.50x)</option>
+                                        <option value="1.75">13/20 (1.75x)</option>
+                                        <option value="2.0">14/20 (2.00x)</option>
+                                        <option value="2.25">15/20 (2.25x)</option>
+                                        <option value="2.5">16/20 (2.50x)</option>
+                                        <option value="2.75">17/20 (2.75x)</option>
+                                        <option value="3.0">18/20 (3.00x)</option>
+                                        <option value="3.25">19/20 (3.25x)</option>
+                                        <option value="3.5">20/20 (3.50x)</option>
+                                    </select>
+                                </div>
+                            </div>
+
+                            <!-- 物理距離キャリブレーション -->
+                            <div class="flex items-center gap-2 pt-1">
+                                <button id="btn-calibrate" type="button" class="flex-1 py-1.5 px-2.5 text-xs font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/50 rounded-lg transition cursor-pointer">
+                                    📏 物理距離キャリブレーション
+                                </button>
+                                <div class="bg-slate-900 border border-slate-700 rounded-lg px-2 py-1 text-center min-w-[70px]">
+                                    <div class="text-[9px] text-slate-400 font-tech">最終倍率</div>
+                                    <div id="calc-calib-mult" class="text-xs font-tech font-bold text-emerald-400">×1.000</div>
+                                </div>
+                                <button id="btn-calib-reset" type="button" title="補正をリセット" class="px-2 py-1.5 text-[11px] bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 rounded-lg cursor-pointer">
+                                    初期化
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- ルール説明 -->
+                    <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 text-xs text-slate-300 space-y-1">
+                        <div class="font-bold text-white mb-1">💡 ルール＆操作方法</div>
+                        <p>1. 前方の朱色門からフラッシュが出現。<kbd class="bg-slate-800 px-1 rounded text-white font-tech">A</kbd>/<kbd class="bg-slate-800 px-1 rounded text-white font-tech">D</kbd>で左右移動しつつ視界外へ背けて回避！</p>
+                        <p>2. 回避後は<span class="text-amber-300 font-bold">1秒以内</span>に止まって正面中央の敵を<span class="text-cyan-400 font-bold">初弾ヘッドショット（頭1発）</span>で撃ち抜くとSCORE +1。</p>
+                        <p class="text-rose-300/90">※被弾・1秒経過・頭以外への射撃／外しは即ミス（SCORE 0にリセット）。</p>
+                    </div>
+                </div>
+
+                <!-- 右カラム：出現方向・キャラ選択・クロスヘア・音量設定 -->
+                <div class="lg:col-span-7 flex flex-col gap-4">
+                    <!-- フラッシュ出現方向選択 -->
+                    <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-4">
+                        <div class="flex items-center justify-between mb-2.5">
+                            <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2">
+                                <svg class="w-4 h-4 text-[#ff4655]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7h12m0 0l-4-4m4 4l-4 4m0 6H4m0 0l4 4m-4-4l4-4"/></svg>
+                                フラッシュ出現方向
+                            </h2>
+                            <span id="dir-desc-text" class="text-[11px] font-tech text-cyan-300">左右ランダム (実戦形式)</span>
+                        </div>
+                        <div class="grid grid-cols-3 gap-2">
+                            <button type="button" class="diff-btn text-center bg-slate-900/70 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 cursor-pointer" data-dir="left">
+                                <div class="font-tech font-bold text-sm text-amber-400">LEFT</div>
+                                <div class="text-[11px] text-slate-300">左から</div>
+                            </button>
+                            <button type="button" class="diff-btn text-center bg-slate-900/70 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 cursor-pointer" data-dir="right">
+                                <div class="font-tech font-bold text-sm text-amber-400">RIGHT</div>
+                                <div class="text-[11px] text-slate-300">右から</div>
+                            </button>
+                            <button type="button" class="diff-btn active text-center bg-slate-900/70 hover:bg-slate-800 border border-slate-700 rounded-xl py-2.5 px-2 cursor-pointer" data-dir="random">
+                                <div class="font-tech font-bold text-sm text-cyan-400">RANDOM</div>
+                                <div class="text-[11px] text-slate-300">ランダム</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-4">
+                        <h2 class="text-sm font-bold text-slate-200 flex items-center gap-2 mb-3">
+                            <svg class="w-4 h-4 text-[#ff4655]" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"/></svg>
+                            フラッシュキャラ選択
+                        </h2>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                            <button type="button" class="agent-card selected text-left bg-slate-900/70 hover:bg-slate-800/90 rounded-xl p-3 cursor-pointer" data-agent="phoenix">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-white flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-orange-500"></span>フェニックス
+                                    </span>
+                                    <span class="text-[11px] font-tech font-bold text-orange-400" data-fuse-label="phoenix">0.625s</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">カーブボール：死角から鋭く曲がり込む</div>
+                            </button>
+
+                            <button type="button" class="agent-card text-left bg-slate-900/70 hover:bg-slate-800/90 rounded-xl p-3 cursor-pointer" data-agent="yoru">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-white flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-blue-500"></span>ヨル
+                                    </span>
+                                    <span class="text-[11px] font-tech font-bold text-blue-400" data-fuse-label="yoru">0.625s</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">ブラインドサイド：斜めに地面バウンドして起爆</div>
+                            </button>
+
+                            <button type="button" class="agent-card text-left bg-slate-900/70 hover:bg-slate-800/90 rounded-xl p-3 cursor-pointer" data-agent="breach">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-white flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-amber-400"></span>ブリーチ
+                                    </span>
+                                    <span class="text-[11px] font-tech font-bold text-amber-400" data-fuse-label="breach">0.50s</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">フラッシュポイント：左右の柱から壁抜き閃光</div>
+                            </button>
+
+                            <button type="button" class="agent-card text-left bg-slate-900/70 hover:bg-slate-800/90 rounded-xl p-3 cursor-pointer" data-agent="kayo">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-white flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-cyan-400"></span>KAY/O
+                                    </span>
+                                    <span class="text-[11px] font-tech font-bold text-cyan-400" data-fuse-label="kayo">1.00s</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">フラッシュ/ドライブ：壁際から下手投げポップ</div>
+                            </button>
+
+                            <button type="button" class="agent-card sm:col-span-2 text-left bg-slate-900/70 hover:bg-slate-800/90 rounded-xl p-3 cursor-pointer" data-agent="random">
+                                <div class="flex items-center justify-between">
+                                    <span class="font-bold text-sm text-white flex items-center gap-2">
+                                        <span class="w-2.5 h-2.5 rounded-full bg-rose-500"></span>RANDOM MIX (4キャラランダム)
+                                    </span>
+                                    <span class="text-[11px] font-tech font-bold text-rose-400">実戦形式</span>
+                                </div>
+                                <div class="text-[11px] text-slate-400 mt-1">フェニックス・ヨル・ブリーチ・KAY/Oから毎回ランダム</div>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- クロスヘア・音量・オプション -->
+                    <div class="bg-slate-800/60 border border-slate-700/70 rounded-xl p-4 space-y-4">
+                        <!-- クロスヘア切替 -->
+                        <div class="flex items-center justify-between gap-3">
+                            <span class="text-xs font-bold text-slate-200">クロスヘア形状</span>
+                            <div class="flex gap-2">
+                                <button type="button" class="ch-btn active px-3.5 py-1.5 text-xs font-bold bg-slate-900 border border-slate-600 rounded-lg text-slate-300 cursor-pointer" data-ch="cross">
+                                    ＋ 十字
+                                </button>
+                                <button type="button" class="ch-btn px-3.5 py-1.5 text-xs font-bold bg-slate-900 border border-slate-600 rounded-lg text-slate-300 cursor-pointer" data-ch="dot">
+                                    ・ ドット
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- マスター音量調整 -->
+                        <div class="pt-3 border-t border-slate-700/70">
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-bold text-slate-200 flex items-center gap-2" for="slider-volume">
+                                    マスター音量
+                                    <span id="val-volume" class="font-tech text-cyan-400">70%</span>
+                                </label>
+                            </div>
+                            <input type="range" id="slider-volume" min="0" max="100" step="1" value="70" class="w-full">
+                        </div>
+
+                        <!-- オプション -->
+                        <div class="pt-3 border-t border-slate-700/70 flex flex-wrap gap-4">
+                            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="opt-flick-back" checked class="accent-rose-500 w-4 h-4 rounded">
+                                回避後に敵を倒してスコア加算
+                            </label>
+                            <label class="flex items-center gap-2 text-xs text-rose-300 font-bold cursor-pointer">
+                                <input type="checkbox" id="opt-strict-rule" checked class="accent-rose-500 w-4 h-4 rounded">
+                                厳しいルール（1秒以内＆初弾HS限定）
+                            </label>
+                            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="opt-tracer" checked class="accent-rose-500 w-4 h-4 rounded">
+                                弾道（トレーサー）を表示
+                            </label>
+                            <label class="flex items-center gap-2 text-xs text-slate-300 cursor-pointer">
+                                <input type="checkbox" id="opt-sound" checked class="accent-rose-500 w-4 h-4 rounded">
+                                効果音 ON
+                            </label>
+                        </div>
+
+                        <!-- 敵の顔カスタム画像（最大5枚・ランダム出現） -->
+                        <div class="pt-3 border-t border-slate-700/70">
+                            <div class="flex items-center justify-between gap-2 mb-2">
+                                <span class="text-xs font-bold text-slate-200 flex items-center gap-1.5">
+                                    🖼️ 敵の顔画像カスタマイズ
+                                    <span id="face-count-badge" class="text-[10px] font-tech px-1.5 py-0.5 rounded bg-slate-900 border border-slate-700 text-slate-400">0 / 5 登録中</span>
+                                </span>
+                                <div class="flex items-center gap-1.5">
+                                    <button id="btn-face-multi" type="button" class="px-2 py-1 text-[10px] font-bold bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-300 border border-cyan-500/40 rounded cursor-pointer">
+                                        まとめて追加
+                                    </button>
+                                    <button id="btn-face-clear" type="button" class="px-2 py-1 text-[10px] font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-600 rounded cursor-pointer">
+                                        全解除
+                                    </button>
+                                </div>
+                            </div>
+                            <div id="face-slots-grid" class="grid grid-cols-5 gap-2">
+                                <!-- JSで5スロット生成 -->
+                            </div>
+                            <input type="file" id="input-face-single" accept="image/*" class="hidden">
+                            <input type="file" id="input-face-multi" accept="image/*" multiple class="hidden">
+                            <div class="text-[10px] text-slate-400 mt-1.5">※登録した画像の中から、敵の出現ごとにランダムで1枚が顔に表示されます（未登録時は標準ヘッド）。</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- 物理距離キャリブレーション用オーバーレイ -->
+    <div id="calib-overlay" class="fixed inset-0 z-40 bg-slate-950/85 backdrop-blur-sm hidden flex-col items-center justify-center p-6 text-center">
+        <!-- ステップ1：基準距離の選択 -->
+        <div id="calib-step-select" class="bg-slate-900/95 border border-cyan-500/60 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <div class="text-xs font-tech font-bold text-cyan-400 tracking-widest uppercase mb-1">DPI &amp; DISTANCE CALIBRATION</div>
+            <h2 class="text-xl font-black text-white mb-2">物理距離キャリブレーション</h2>
+            <p class="text-xs text-slate-300 leading-relaxed mb-4">
+                手元の<span class="text-amber-300 font-bold">定規</span>や<span class="text-amber-300 font-bold">クレジットカード／ICカード（横幅8.56cm）</span>をマウスパッドに置き、端から端までマウスを動かすだけでブラウザの感度ズレを正確に自動補正します。
+            </p>
+
+            <div class="text-left text-[11px] font-bold text-slate-400 mb-2">1. 計測に使う距離を選択</div>
+            <div class="grid grid-cols-3 gap-2 mb-4">
+                <button type="button" class="calib-dist-btn active py-2 px-2 rounded-lg border border-cyan-400 bg-cyan-500/20 text-white text-xs font-bold cursor-pointer" data-cm="10.0">
+                    定規 10cm
+                    <div class="text-[10px] text-cyan-300 font-tech font-normal">おすすめ</div>
+                </button>
+                <button type="button" class="calib-dist-btn py-2 px-2 rounded-lg border border-slate-600 bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer" data-cm="8.56">
+                    カード横幅
+                    <div class="text-[10px] text-slate-400 font-tech font-normal">8.56 cm</div>
+                </button>
+                <button type="button" class="calib-dist-btn py-2 px-2 rounded-lg border border-slate-600 bg-slate-800 text-slate-300 text-xs font-bold cursor-pointer" data-cm="5.0">
+                    定規 5cm
+                    <div class="text-[10px] text-slate-400 font-tech font-normal">省スペース</div>
+                </button>
+            </div>
+
+            <div class="flex gap-2">
+                <button id="btn-calib-cancel" type="button" class="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-xs font-bold text-slate-300 cursor-pointer">
+                    戻る
+                </button>
+                <button id="btn-calib-begin" type="button" class="flex-1 py-2.5 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 text-sm font-black tracking-wide cursor-pointer">
+                    マウスの位置を合わせて計測開始
+                </button>
+            </div>
+        </div>
+
+        <!-- ステップ2：計測中 -->
+        <div id="calib-step-measure" class="hidden bg-slate-900/95 border border-cyan-500/60 rounded-2xl p-6 max-w-md w-full shadow-2xl">
+            <div class="text-xs font-tech font-bold text-cyan-400 tracking-widest uppercase mb-1">MEASURING...</div>
+            <h2 id="calib-measure-title" class="text-xl font-black text-white mb-2">ちょうど 10 cm 動かしてください</h2>
+            <p class="text-xs text-slate-300 mb-4">指定した距離だけマウスを横にスライドさせ、止めた位置で<span class="text-cyan-300 font-bold">左クリック</span>してください（ESCで中止）。</p>
+            <div class="bg-slate-950/80 border border-slate-700 rounded-xl p-4 mb-3">
+                <div class="text-[11px] text-slate-400 font-tech uppercase">DETECTED COUNTS</div>
+                <div id="calib-live-counts" class="text-4xl font-black font-tech text-cyan-400">0</div>
+                <div id="calib-target-info" class="text-[11px] text-slate-400 font-tech mt-1">理論値: 3150 counts</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        (() => {
+            'use strict';
+
+            // =========================================================================
+            // 0. 定数・設定マスター・ゲーム状態
+            // =========================================================================
+            const VALORANT_HFOV = 103;
+            const VALORANT_YAW = 0.07; // deg / count
+
+            function calcVerticalFov(hfovDeg, aspect) {
+                const hfovRad = (hfovDeg * Math.PI) / 180;
+                const vfovRad = 2 * Math.atan(Math.tan(hfovRad / 2) / aspect);
+                return (vfovRad * 180) / Math.PI;
+            }
+
+            // 出現方向設定
+            const DIRECTION_CONFIGS = {
+                left: {
+                    label: 'LEFT ONLY',
+                    desc: '左の柱から出現 (LEFT)',
+                    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                },
+                right: {
+                    label: 'RIGHT ONLY',
+                    desc: '右の柱から出現 (RIGHT)',
+                    badgeClass: 'bg-amber-500/20 text-amber-300 border-amber-500/40'
+                },
+                random: {
+                    label: 'RANDOM SIDE',
+                    desc: '左右ランダム (実戦形式)',
+                    badgeClass: 'bg-cyan-500/20 text-cyan-300 border-cyan-500/40'
+                }
+            };
+
+            // 10キル〜100キル特別演出マスター定義（10段階・各ジャンル別アレンジ）
+            const MILESTONE_CONFIGS = {
+                10:  { tier: 1,  title: 'DOUBLE ACE',          sub: '10 KILL // NEON SYNTHWAVE',         color: '#38bdf8', glow: 'rgba(56, 189, 248, 0.42)',  textClass: 'text-sky-300',     borderClass: 'border-sky-400/80' },
+                20:  { tier: 2,  title: 'UNSTOPPABLE',         sub: '20 KILL // JAZZY SWING GROOVE',     color: '#34d399', glow: 'rgba(52, 211, 153, 0.45)',  textClass: 'text-emerald-300', borderClass: 'border-emerald-400/80' },
+                30:  { tier: 3,  title: 'DOMINATING',          sub: '30 KILL // 8-BIT RETRO LEVEL UP',   color: '#fbbf24', glow: 'rgba(251, 191, 36, 0.48)',  textClass: 'text-amber-300',   borderClass: 'border-amber-400/80' },
+                40:  { tier: 4,  title: 'RAMPAGE',             sub: '40 KILL // EDM BASS DROP',          color: '#fb923c', glow: 'rgba(251, 146, 60, 0.50)',  textClass: 'text-orange-300',  borderClass: 'border-orange-400/80' },
+                50:  { tier: 5,  title: 'HALF-CENTURY',        sub: '50 KILL // SAMURAI TAIKO BREAK',    color: '#f43f5e', glow: 'rgba(244, 63, 94, 0.54)',   textClass: 'text-rose-300',    borderClass: 'border-rose-400/85' },
+                60:  { tier: 6,  title: 'IMMORTAL',            sub: '60 KILL // CELESTIAL ORCHESTRA',    color: '#c084fc', glow: 'rgba(192, 132, 252, 0.54)', textClass: 'text-purple-300',  borderClass: 'border-purple-400/85' },
+                70:  { tier: 7,  title: 'RADIANT',             sub: '70 KILL // CYBERPUNK OVERDRIVE',    color: '#fde047', glow: 'rgba(253, 224, 71, 0.58)',  textClass: 'text-yellow-200',  borderClass: 'border-yellow-300/90' },
+                80:  { tier: 8,  title: 'TRANSCENDENT',        sub: '80 KILL // COSMIC GALAXY PULSE',    color: '#22d3ee', glow: 'rgba(34, 211, 238, 0.60)',  textClass: 'text-cyan-200',    borderClass: 'border-cyan-300/90', rainbow: true },
+                90:  { tier: 9,  title: 'APEX SOVEREIGN',      sub: '90 KILL // FINAL BOSS SYMPHONY',    color: '#ff4655', glow: 'rgba(255, 70, 85, 0.65)',   textClass: 'text-rose-200',    borderClass: 'border-rose-300/95', rainbow: true },
+                100: { tier: 10, title: 'CENTURY RADIANT GOD', sub: '100 KILL // ALL-STAR GRAND FINALE', color: '#fef08a', glow: 'rgba(254, 240, 138, 0.72)', textClass: 'text-yellow-100',  borderClass: 'border-yellow-200', rainbow: true }
+            };
+
+            // 4キャラクター＋ランダムのフラッシュ設定（VALORANT基準の起爆時間）
+            const AGENT_CONFIGS = {
+                phoenix: {
+                    name: 'フェニックス (カーブボール)',
+                    color: 0xf97316,
+                    hex: '#f97316',
+                    flashColor: '#fff0cc',
+                    fuseTime: 0.625,
+                    blindDuration: 0.70
+                },
+                yoru: {
+                    name: 'ヨル (ブラインドサイド)',
+                    color: 0x3b82f6,
+                    hex: '#3b82f6',
+                    flashColor: '#dceeff',
+                    fuseTime: 0.625,
+                    blindDuration: 0.90
+                },
+                breach: {
+                    name: 'ブリーチ (フラッシュポイント)',
+                    color: 0xfbbf24,
+                    hex: '#fbbf24',
+                    flashColor: '#fff7d6',
+                    fuseTime: 0.50,
+                    blindDuration: 0.85
+                },
+                kayo: {
+                    name: 'KAY/O (フラッシュ/ドライブ)',
+                    color: 0x22d3ee,
+                    hex: '#22d3ee',
+                    flashColor: '#e6faff',
+                    fuseTime: 1.00,
+                    blindDuration: 0.90
+                },
+                random: {
+                    name: 'RANDOM MIX (4キャラランダム)',
+                    hex: '#f43f5e'
+                }
+            };
+
+            // ゲーム状態
+            const state = {
+                sens: 0.35,
+                dpi: 800,
+                scaleMode: 'none',
+                winSpeed: 1.0,
+                calibMultiplier: 1.0,
+                calibTargetCm: 10.0,
+                spawnDir: 'random',
+                agent: 'phoenix',
+                crosshair: 'cross',
+                volume: 70,
+                flickBack: true,
+                strictRule: true,
+                targetTimeLimit: 1.0,
+                showTracer: true,
+                sound: true,
+                customFaces: [null, null, null, null, null],
+                isPlaying: false,
+                isPointerLocked: false,
+                isRawInput: false,
+                isCalibrating: false,
+                calibAccumCounts: 0,
+                yaw: 0,
+                pitch: 0,
+                playerX: 0,
+                strafeVel: 0,
+                keys: { a: false, d: false },
+                phase: 'IDLE', // IDLE | FLASH_ACTIVE | TARGET_ACTIVE | COOLDOWN
+                phaseTimer: 0,
+                nextSpawnDelay: 1.4,
+                currentFlash: null,
+                blindHoldTimer: 0,
+                blindFadeTimer: 0,
+                blindTotalFade: 0.35,
+                weaponRecoil: 0,
+                muzzleTimer: 0,
+                score: 0,
+                bestScore: 0,
+                totalFlashes: 0,
+                dodgedFlashes: 0
+            };
+
+            // DOM参照
+            const canvasContainer = document.getElementById('game-canvas-container');
+            const flashOverlay = document.getElementById('flash-overlay');
+            const milestoneOverlay = document.getElementById('milestone-overlay');
+            const milestoneBannerContainer = document.getElementById('milestone-banner-container');
+            const crosshair = document.getElementById('crosshair');
+            const chCross = document.getElementById('ch-cross');
+            const chDot = document.getElementById('ch-dot');
+            const hud = document.getElementById('hud');
+            const menuOverlay = document.getElementById('menu-overlay');
+            const feedbackContainer = document.getElementById('feedback-container');
+            const praiseContainer = document.getElementById('praise-container');
+            const calibOverlay = document.getElementById('calib-overlay');
+            const calibStepSelect = document.getElementById('calib-step-select');
+            const calibStepMeasure = document.getElementById('calib-step-measure');
+            const calibMeasureTitle = document.getElementById('calib-measure-title');
+            const calibLiveCounts = document.getElementById('calib-live-counts');
+            const calibTargetInfo = document.getElementById('calib-target-info');
+
+            // =========================================================================
+            // 1. サウンドシステム（Tone.js：フラッシュ音オフ / こだわりのキル音＆10〜100キル特別演出）
+            // =========================================================================
+            let audioReady = false;
+            let masterGain = null;
+            let synths = {};
+
+            function updateMasterVolume() {
+                if (!masterGain) return;
+                const vol = state.sound ? (state.volume / 100) : 0;
+                masterGain.gain.rampTo(vol * 0.9, 0.04);
+            }
+
+            async function initAudio() {
+                if (audioReady) return;
+                try {
+                    await Tone.start();
+
+                    masterGain = new Tone.Gain((state.volume / 100) * 0.9);
+                    const comp = new Tone.Compressor({ threshold: -14, ratio: 4, attack: 0.005, release: 0.12 });
+                    const eq = new Tone.EQ3({ low: 3, mid: 0, high: 2 });
+                    const reverb = new Tone.Reverb({ decay: 1.6, preDelay: 0.02, wet: 0.24 });
+
+                    masterGain.connect(eq);
+                    eq.connect(comp);
+                    comp.connect(reverb);
+                    reverb.toDestination();
+
+                    const dryOut = comp;
+                    const wetOut = masterGain;
+
+                    synths = {
+                        // ヴァンダル射撃音
+                        rifleNoise: new Tone.NoiseSynth({
+                            noise: { type: 'white' },
+                            envelope: { attack: 0.001, decay: 0.09, sustain: 0 }
+                        }).connect(new Tone.Filter(1800, 'bandpass').connect(dryOut)),
+                        riflePunch: new Tone.MembraneSynth({
+                            pitchDecay: 0.03,
+                            octaves: 5,
+                            envelope: { attack: 0.001, decay: 0.11, sustain: 0 }
+                        }).connect(dryOut),
+
+                        // ヘッドショット金属音
+                        hsCrack: new Tone.MetalSynth({
+                            frequency: 520,
+                            envelope: { attack: 0.001, decay: 0.14, release: 0.08 },
+                            harmonicity: 5.1,
+                            modulationIndex: 28,
+                            resonance: 4200,
+                            octaves: 1.2
+                        }).connect(wetOut),
+
+                        // キル音メイン（ベル＆ブラス系ポリシンセ）
+                        killMain: new Tone.PolySynth(Tone.FMSynth, {
+                            harmonicity: 2.0,
+                            modulationIndex: 3.2,
+                            oscillator: { type: 'triangle' },
+                            modulation: { type: 'sine' },
+                            envelope: { attack: 0.005, decay: 0.35, sustain: 0.18, release: 0.7 }
+                        }).connect(wetOut),
+
+                        // 煌めきアルペジオ・ハープ・ベル
+                        sparkle: new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'sine' },
+                            envelope: { attack: 0.004, decay: 0.25, sustain: 0.05, release: 0.6 }
+                        }).connect(wetOut),
+
+                        // 8bit 矩形波シンセ（30キル・100キル用）
+                        retro: new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'square' },
+                            envelope: { attack: 0.002, decay: 0.12, sustain: 0.08, release: 0.15 }
+                        }).connect(new Tone.Filter(3600, 'lowpass').connect(wetOut)),
+
+                        // 重厚ブラス＆ワブルベース（ACE / EDM / ラスボス用）
+                        brass: new Tone.PolySynth(Tone.Synth, {
+                            oscillator: { type: 'sawtooth' },
+                            envelope: { attack: 0.015, decay: 0.4, sustain: 0.28, release: 0.85 }
+                        }).connect(new Tone.Filter(1750, 'lowpass').connect(wetOut)),
+
+                        // サブベースドロップ＆和太鼓
+                        subDrop: new Tone.MembraneSynth({
+                            pitchDecay: 0.09,
+                            octaves: 6,
+                            envelope: { attack: 0.003, decay: 0.55, sustain: 0.04, release: 0.45 }
+                        }).connect(wetOut),
+
+                        // 上昇ライザー＆レーザー
+                        riser: new Tone.Synth({
+                            oscillator: { type: 'sawtooth' },
+                            envelope: { attack: 0.02, decay: 0.25, sustain: 0.1, release: 0.15 }
+                        }).connect(new Tone.Filter(2600, 'bandpass').connect(wetOut)),
+
+                        // ミス音
+                        missBody: new Tone.Synth({
+                            oscillator: { type: 'triangle' },
+                            envelope: { attack: 0.005, decay: 0.14, sustain: 0, release: 0.08 }
+                        }).connect(dryOut)
+                    };
+
+                    synths.rifleNoise.volume.value = -8;
+                    synths.riflePunch.volume.value = -5;
+                    synths.hsCrack.volume.value = -11;
+                    synths.killMain.volume.value = -4;
+                    synths.sparkle.volume.value = -9;
+                    synths.retro.volume.value = -13;
+                    synths.brass.volume.value = -10;
+                    synths.subDrop.volume.value = -4;
+                    synths.riser.volume.value = -13;
+                    synths.missBody.volume.value = -10;
+
+                    audioReady = true;
+                    updateMasterVolume();
+                } catch (e) {
+                    console.warn('Audio init failed:', e);
+                }
+            }
+
+            // 1〜4キル音 / 5キル以降ACE「みみ・みそー」 / 10〜100キル特別ジャンル演出
+            function playKillSound(streak) {
+                if (!audioReady || !state.sound) return;
+                const now = Tone.now() + 0.01;
+
+                // ヘッドショット金属クラック
+                synths.hsCrack.triggerAttackRelease('32n', now, 0.75);
+
+                // 1〜4キル：指定音階（1:ミ, 2:ファ#, 3:ソ, 4:ラ）
+                if (streak >= 1 && streak <= 4) {
+                    const baseNotes = ['E4', 'F#4', 'G4', 'A4'];
+                    const highNotes = ['E5', 'F#5', 'G5', 'A5'];
+                    const idx = streak - 1;
+                    synths.killMain.triggerAttackRelease([baseNotes[idx], highNotes[idx]], '4n', now, 0.85);
+                    synths.sparkle.triggerAttackRelease(highNotes[idx], '8n', now + 0.03, 0.45);
+                    return;
+                }
+
+                // 10〜100キル（10刻み）の超豪華ジャンル別アレンジ
+                if (streak >= 10 && streak <= 100 && streak % 10 === 0) {
+                    playMilestoneSound(streak, now);
+                    return;
+                }
+
+                // 5キル目以降の通常ACEサウンド：「みみ・みそー」抑揚グルーヴ
+                const swing = (Math.random() - 0.5) * 0.012;
+                const t0 = now;
+                const t1 = now + 0.115 + swing;
+                const t2 = now + 0.305;
+                const t3 = now + 0.445;
+
+                // み・み（タイト導入）
+                synths.killMain.triggerAttackRelease(['E4', 'E5'], '16n', t0, 0.65);
+                synths.killMain.triggerAttackRelease(['E4', 'E5'], '16n', t1, 0.76);
+                synths.subDrop.triggerAttackRelease('E2', '16n', t0, 0.45);
+
+                // タメのあとの「み」踏み込み
+                synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', t2, 0.88);
+                synths.sparkle.triggerAttackRelease('B5', '16n', t2, 0.45);
+
+                // 「そーーー！」一気に開放＆重低音ドロップ
+                synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '2n', t3, 1.0);
+                synths.brass.triggerAttackRelease(['G3', 'D4', 'G4'], '2n', t3, 0.72);
+                synths.subDrop.triggerAttackRelease('G1', '2n', t3, 0.95);
+                synths.sparkle.triggerAttackRelease('G6', '4n', t3 + 0.03, 0.55);
+            }
+
+            // 10〜100キル特別演出サウンド（すべて「ミ・ミ・ミ・ソ」が核）
+            function playMilestoneSound(streak, now) {
+                switch (streak) {
+                    case 10: {
+                        // 10 KILL: NEON SYNTHWAVE（ハネる「みっ・み・み・そー！」＋80sアルペジオ）
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '16n', now, 0.72);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', now + 0.14, 0.80);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', now + 0.31, 0.90);
+                        synths.brass.triggerAttackRelease(['E3', 'B3'], '8n', now + 0.31, 0.55);
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '2n', now + 0.46, 1.0);
+                        synths.brass.triggerAttackRelease(['G3', 'D4', 'G4'], '2n', now + 0.46, 0.8);
+                        synths.subDrop.triggerAttackRelease('G1', '2n', now + 0.46, 0.95);
+                        ['G5', 'B5', 'D6', 'G6'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '16n', now + 0.48 + i * 0.06, 0.65);
+                        });
+                        break;
+                    }
+                    case 20: {
+                        // 20 KILL: JAZZY SWING GROOVE（おしゃれなスウィング「み・みっ・みー・そっ！」＋9th着地）
+                        synths.killMain.triggerAttackRelease(['E4', 'G#4', 'E5'], '16n', now, 0.7);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '32n', now + 0.15, 0.82);
+                        synths.killMain.triggerAttackRelease(['E4', 'A4', 'E5'], '8n', now + 0.28, 0.86);
+                        synths.subDrop.triggerAttackRelease('D2', '8n', now + 0.28, 0.55);
+                        // Gmaj9 おしゃれ着地
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'F#5', 'A5'], '2n', now + 0.48, 1.0);
+                        synths.sparkle.triggerAttackRelease(['D6', 'F#6', 'G6'], '4n', now + 0.52, 0.6);
+                        synths.subDrop.triggerAttackRelease('G1', '2n', now + 0.48, 0.9);
+                        break;
+                    }
+                    case 30: {
+                        // 30 KILL: 8-BIT RETRO LEVEL UP（矩形波ピコピコ＋コイン＆レベルアップ）
+                        synths.retro.triggerAttackRelease(['E5'], '32n', now, 0.85);
+                        synths.retro.triggerAttackRelease(['E5'], '32n', now + 0.09, 0.88);
+                        synths.retro.triggerAttackRelease(['E5', 'B5'], '16n', now + 0.22, 0.92);
+                        synths.retro.triggerAttackRelease(['G5', 'D6', 'G6'], '4n', now + 0.35, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'D5', 'G5'], '2n', now + 0.35, 0.85);
+                        synths.subDrop.triggerAttackRelease('G1', '4n', now + 0.35, 0.9);
+                        // レトロレベルアップ駆け上がり
+                        ['B5', 'D6', 'E6', 'G6', 'B6'].forEach((n, i) => {
+                            synths.retro.triggerAttackRelease(n, '32n', now + 0.45 + i * 0.055, 0.75);
+                        });
+                        break;
+                    }
+                    case 40: {
+                        // 40 KILL: EDM BASS DROP（加速ビルド → 一瞬の無音タメ → 極太ドロップ）
+                        synths.riser.triggerAttackRelease('E4', '4n', now, 0.7);
+                        synths.riser.frequency.setValueAtTime(330, now);
+                        synths.riser.frequency.exponentialRampToValueAtTime(1320, now + 0.36);
+
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '32n', now, 0.75);
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '32n', now + 0.11, 0.82);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '32n', now + 0.21, 0.92);
+                        synths.subDrop.triggerAttackRelease('E2', '16n', now + 0.21, 0.7);
+
+                        // 一瞬の無音タメ（0.25〜0.46）→ ドロップ！
+                        const dropT = now + 0.46;
+                        synths.subDrop.triggerAttackRelease('G1', '2n', dropT, 1.0);
+                        synths.brass.triggerAttackRelease(['G2', 'G3', 'D4', 'G4'], '2n', dropT, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '2n', dropT, 1.0);
+                        synths.brass.triggerAttackRelease(['G3', 'D4'], '8n', dropT + 0.22, 0.85);
+                        synths.sparkle.triggerAttackRelease(['G6', 'D7'], '4n', dropT + 0.04, 0.7);
+                        break;
+                    }
+                    case 50: {
+                        // 50 KILL: SAMURAI TAIKO BREAK（和太鼓ドドン×ヨナ抜き疾走ベル）
+                        synths.subDrop.triggerAttackRelease('E2', '16n', now, 0.95);
+                        synths.subDrop.triggerAttackRelease('E2', '16n', now + 0.12, 0.95);
+                        synths.subDrop.triggerAttackRelease('B1', '16n', now + 0.28, 1.0);
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '16n', now, 0.8);
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '16n', now + 0.12, 0.86);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', now + 0.28, 0.95);
+                        // 締めの一打＆ヨナ抜き五音階
+                        const hitT = now + 0.45;
+                        synths.subDrop.triggerAttackRelease('G1', '2n', hitT, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'A4', 'D5', 'G5'], '2n', hitT, 1.0);
+                        synths.brass.triggerAttackRelease(['G3', 'D4', 'G4'], '2n', hitT, 0.9);
+                        ['G5', 'A5', 'B5', 'D6', 'E6', 'G6'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '16n', hitT + i * 0.045, 0.75);
+                        });
+                        break;
+                    }
+                    case 60: {
+                        // 60 KILL: CELESTIAL ORCHESTRA（荘厳なタメ＋降り注ぐ天使ハープ）
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '8n', now, 0.82);
+                        synths.brass.triggerAttackRelease(['E3', 'B3'], '8n', now, 0.65);
+                        synths.killMain.triggerAttackRelease(['E4', 'G4', 'E5'], '16n', now + 0.18, 0.86);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5', 'G#5'], '8n', now + 0.34, 0.94);
+
+                        const finT = now + 0.54;
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5', 'B5'], '1n', finT, 1.0);
+                        synths.brass.triggerAttackRelease(['G3', 'B3', 'D4', 'G4'], '1n', finT, 0.9);
+                        synths.subDrop.triggerAttackRelease('G1', '1n', finT, 1.0);
+                        ['G5', 'B5', 'D6', 'F#6', 'G6', 'B6', 'D7'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '8n', finT + 0.02 + i * 0.05, 0.7);
+                        });
+                        break;
+                    }
+                    case 70: {
+                        // 70 KILL: CYBERPUNK OVERDRIVE（高速3連符＋レーザー＆ワブル）
+                        [0, 0.07, 0.14, 0.26, 0.33, 0.40].forEach((dt, idx) => {
+                            synths.killMain.triggerAttackRelease(idx < 3 ? ['E4', 'E5'] : ['E4', 'B4', 'E5'], '32n', now + dt, 0.75 + idx * 0.04);
+                        });
+                        synths.riser.triggerAttackRelease('B4', '4n', now + 0.05, 0.65);
+                        synths.riser.frequency.setValueAtTime(440, now + 0.05);
+                        synths.riser.frequency.exponentialRampToValueAtTime(1760, now + 0.48);
+
+                        const gT = now + 0.50;
+                        synths.subDrop.triggerAttackRelease('G1', '2n', gT, 1.0);
+                        synths.brass.triggerAttackRelease(['G2', 'D3', 'G3', 'B3', 'G4'], '2n', gT, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'D5', 'G5', 'B5'], '2n', gT, 1.0);
+                        synths.retro.triggerAttackRelease(['G6', 'D7'], '8n', gT + 0.04, 0.75);
+                        break;
+                    }
+                    case 80: {
+                        // 80 KILL: COSMIC GALAXY PULSE（空間ディレイ加速 → 星屑シャワー）
+                        synths.killMain.triggerAttackRelease(['E4', 'E5'], '8n', now, 0.76);
+                        synths.sparkle.triggerAttackRelease('E6', '8n', now + 0.04, 0.65);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', now + 0.17, 0.86);
+                        synths.sparkle.triggerAttackRelease('B6', '16n', now + 0.20, 0.72);
+                        synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5', 'E6'], '16n', now + 0.31, 0.96);
+
+                        const cosT = now + 0.46;
+                        synths.subDrop.triggerAttackRelease('G1', '1n', cosT, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5', 'D6'], '1n', cosT, 1.0);
+                        synths.brass.triggerAttackRelease(['G3', 'D4', 'G4'], '1n', cosT, 0.88);
+                        ['G5', 'A5', 'B5', 'D6', 'E6', 'F#6', 'G6', 'B6', 'D7'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '8n', cosT + i * 0.045, 0.75);
+                        });
+                        break;
+                    }
+                    case 90: {
+                        // 90 KILL: FINAL BOSS SYMPHONY（ツーバス刻み → 3連続転調クライマックス）
+                        [0, 0.08, 0.19, 0.27, 0.38].forEach((dt) => {
+                            synths.subDrop.triggerAttackRelease('E2', '32n', now + dt, 0.9);
+                            synths.brass.triggerAttackRelease(['E3', 'B3', 'E4'], '32n', now + dt, 0.85);
+                            synths.killMain.triggerAttackRelease(['E4', 'E5'], '32n', now + dt, 0.88);
+                        });
+                        // 3連続クライマックス（G → A → B → G大団円）
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5'], '8n', now + 0.50, 0.95);
+                        synths.killMain.triggerAttackRelease(['A4', 'C#5', 'E5', 'A5'], '8n', now + 0.64, 0.98);
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5', 'B5'], '1n', now + 0.78, 1.0);
+                        synths.brass.triggerAttackRelease(['G2', 'G3', 'D4', 'G4'], '1n', now + 0.78, 1.0);
+                        synths.subDrop.triggerAttackRelease('G1', '1n', now + 0.78, 1.0);
+                        ['G6', 'B6', 'D7'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '4n', now + 0.80 + i * 0.06, 0.8);
+                        });
+                        break;
+                    }
+                    case 100: {
+                        // 100 KILL: ALL-STAR GRAND FINALE（和太鼓・8bit・EDM・オーケストラ全合体！）
+                        // 「みみ・み・みみ・み・そーーー！！！」
+                        const beats = [0, 0.10, 0.24, 0.38, 0.47, 0.59];
+                        beats.forEach((dt, i) => {
+                            synths.subDrop.triggerAttackRelease('E2', '16n', now + dt, 0.95);
+                            synths.killMain.triggerAttackRelease(['E4', 'B4', 'E5'], '16n', now + dt, 0.82 + i * 0.03);
+                            synths.retro.triggerAttackRelease('E6', '32n', now + dt, 0.65);
+                            if (i >= 3) synths.brass.triggerAttackRelease(['E3', 'B3', 'E4'], '16n', now + dt, 0.85);
+                        });
+                        synths.riser.triggerAttackRelease('E4', '2n', now + 0.12, 0.7);
+                        synths.riser.frequency.setValueAtTime(330, now + 0.12);
+                        synths.riser.frequency.exponentialRampToValueAtTime(1975, now + 0.70);
+
+                        const grandT = now + 0.74;
+                        synths.subDrop.triggerAttackRelease('G1', '1n', grandT, 1.0);
+                        synths.brass.triggerAttackRelease(['G2', 'D3', 'G3', 'B3', 'D4', 'G4'], '1n', grandT, 1.0);
+                        synths.killMain.triggerAttackRelease(['G4', 'B4', 'D5', 'G5', 'B5', 'D6'], '1n', grandT, 1.0);
+                        ['G5', 'B5', 'D6', 'G6', 'A6', 'B6', 'D7', 'G7'].forEach((n, i) => {
+                            synths.sparkle.triggerAttackRelease(n, '4n', grandT + i * 0.055, 0.85);
+                            synths.retro.triggerAttackRelease(n, '16n', grandT + 0.03 + i * 0.055, 0.6);
+                        });
+                        break;
+                    }
+                }
+            }
+
+            function playSound(type, arg) {
+                if (!audioReady || !state.sound) return;
+                const now = Tone.now() + 0.005;
+                if (type === 'shoot') {
+                    synths.rifleNoise.triggerAttackRelease('32n', now, 0.85);
+                    synths.riflePunch.triggerAttackRelease('A1', '32n', now, 0.9);
+                } else if (type === 'kill') {
+                    playKillSound(arg || 1);
+                } else if (type === 'miss') {
+                    synths.missBody.triggerAttackRelease('D3', '16n', now, 0.7);
+                    synths.missBody.triggerAttackRelease('C3', '16n', now + 0.07, 0.55);
+                }
+            }
+
+            // =========================================================================
+            // 2. Three.js シーン・カメラ・ライティング
+            // =========================================================================
+            const scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x9fb8c7);
+            scene.fog = new THREE.Fog(0xa8b8c0, 26, 65);
+
+            const camera = new THREE.PerspectiveCamera(
+                calcVerticalFov(VALORANT_HFOV, window.innerWidth / window.innerHeight),
+                window.innerWidth / window.innerHeight,
+                0.08,
+                120
+            );
+            camera.rotation.order = 'YXZ';
+            camera.position.set(0, 1.68, 6.2);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            renderer.toneMapping = THREE.ACESFilmicToneMapping;
+            renderer.toneMappingExposure = 1.06;
+            canvasContainer.appendChild(renderer.domElement);
+
+            // 環境光＋太陽光（右壁を暖かく照らし、左壁へ柔らかな影を落とす）
+            const hemiLight = new THREE.HemisphereLight(0xdcebf5, 0x5c5346, 0.72);
+            scene.add(hemiLight);
+
+            const sunLight = new THREE.DirectionalLight(0xfff1d6, 1.35);
+            sunLight.position.set(-12, 16, 8);
+            sunLight.castShadow = true;
+            sunLight.shadow.mapSize.width = 2048;
+            sunLight.shadow.mapSize.height = 2048;
+            sunLight.shadow.camera.near = 1;
+            sunLight.shadow.camera.far = 45;
+            sunLight.shadow.camera.left = -16;
+            sunLight.shadow.camera.right = 16;
+            sunLight.shadow.camera.top = 16;
+            sunLight.shadow.camera.bottom = -16;
+            sunLight.shadow.bias = -0.0005;
+            scene.add(sunLight);
+
+            // Bサイト内部の照明＆ラディアナイト間接光
+            const bSiteLight = new THREE.PointLight(0xdce8f8, 1.05, 18);
+            bSiteLight.position.set(0, 4.6, -7.2);
+            scene.add(bSiteLight);
+
+            const bSiteGreenBounce = new THREE.PointLight(0x34d399, 0.35, 10);
+            bSiteGreenBounce.position.set(2.8, 1.8, -8.5);
+            scene.add(bSiteGreenBounce);
+
+            // =========================================================================
+            // 3. 高精細プロシージャルテクスチャ生成＆写真準拠のヘイヴンBメイン3Dマップ
+            // =========================================================================
+            function makeCanvasTex(size, drawFn, repeatX = 1, repeatY = 1) {
+                const c = document.createElement('canvas');
+                c.width = size;
+                c.height = size;
+                const ctx = c.getContext('2d');
+                drawFn(ctx, size);
+                const tex = new THREE.CanvasTexture(c);
+                tex.wrapS = THREE.RepeatWrapping;
+                tex.wrapT = THREE.RepeatWrapping;
+                tex.repeat.set(repeatX, repeatY);
+                tex.encoding = THREE.sRGBEncoding;
+                return tex;
+            }
+
+            // 漆喰壁（塗装のムラ・わずかな汚れ）
+            const texPlasterSun = makeCanvasTex(512, (ctx, s) => {
+                ctx.fillStyle = '#e4d4a8';
+                ctx.fillRect(0, 0, s, s);
+                for (let i = 0; i < 240; i++) {
+                    const x = Math.random() * s;
+                    const y = Math.random() * s;
+                    const r = 12 + Math.random() * 42;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(255,248,225,0.06)' : 'rgba(130,112,82,0.06)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }, 2, 1);
+
+            const texPlasterShade = makeCanvasTex(512, (ctx, s) => {
+                ctx.fillStyle = '#c4beab';
+                ctx.fillRect(0, 0, s, s);
+                for (let i = 0; i < 260; i++) {
+                    const x = Math.random() * s;
+                    const y = Math.random() * s;
+                    const r = 15 + Math.random() * 50;
+                    ctx.fillStyle = i % 2 === 0 ? 'rgba(170,165,148,0.08)' : 'rgba(92,86,74,0.07)';
+                    ctx.beginPath();
+                    ctx.arc(x, y, r, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }, 2, 1);
+
+            // 朱色〜赤茶色のブータン木製門テクスチャ
+            const texRedWood = makeCanvasTex(512, (ctx, s) => {
+                ctx.fillStyle = '#8b3a2b';
+                ctx.fillRect(0, 0, s, s);
+                for (let i = 0; i < 90; i++) {
+                    ctx.fillStyle = i % 3 === 0 ? 'rgba(170,84,56,0.14)' : 'rgba(55,18,12,0.16)';
+                    ctx.fillRect(Math.random() * s, 0, 4 + Math.random() * 14, s);
+                }
+                for (let i = 0; i < 40; i++) {
+                    ctx.fillStyle = 'rgba(215,145,105,0.07)';
+                    ctx.fillRect(0, Math.random() * s, s, 2 + Math.random() * 6);
+                }
+            }, 1, 2);
+
+            // 濃い赤茶色の木枠フレーム
+            const texDarkTrim = makeCanvasTex(256, (ctx, s) => {
+                ctx.fillStyle = '#5e221b';
+                ctx.fillRect(0, 0, s, s);
+                for (let i = 0; i < 45; i++) {
+                    ctx.fillStyle = 'rgba(25,8,5,0.18)';
+                    ctx.fillRect(0, Math.random() * s, s, 3 + Math.random() * 6);
+                }
+            }, 1, 1);
+
+            // 石畳＆壁際の草
+            const texCourtyard = makeCanvasTex(512, (ctx, s) => {
+                ctx.fillStyle = '#737672';
+                ctx.fillRect(0, 0, s, s);
+                const step = 64;
+                for (let y = 0; y < s; y += step) {
+                    const offset = ((y / step) % 2) * (step / 2);
+                    for (let x = -step; x < s + step; x += step) {
+                        const tone = 104 + Math.floor(Math.random() * 24);
+                        ctx.fillStyle = `rgb(${tone}, ${tone + 2}, ${tone - 3})`;
+                        ctx.fillRect(x + offset + 2, y + 2, step - 4, step - 4);
+                    }
+                }
+            }, 4, 5);
+
+            // 露出レンガパッチ
+            const texBrickPatch = makeCanvasTex(256, (ctx, s) => {
+                ctx.fillStyle = '#8b9296';
+                ctx.fillRect(0, 0, s, s);
+                const bh = 32;
+                const bw = 64;
+                for (let y = 0; y < s; y += bh) {
+                    const off = ((y / bh) % 2) * (bw / 2);
+                    for (let x = -bw; x < s + bw; x += bw) {
+                        const v = 178 + Math.floor(Math.random() * 34);
+                        ctx.fillStyle = `rgb(${v}, ${v + 3}, ${v + 6})`;
+                        ctx.fillRect(x + off + 3, y + 3, bw - 6, bh - 6);
+                    }
+                }
+            }, 1, 1);
+
+            // Bサイト奥のブルーグレー大型計器ボックス（写真準拠）
+            const texBSiteBox = makeCanvasTex(512, (ctx, s) => {
+                ctx.fillStyle = '#566470';
+                ctx.fillRect(0, 0, s, s);
+                // 上部金属フレーム＆黄色斜線アクセント
+                ctx.fillStyle = '#6c7a86';
+                ctx.fillRect(0, 0, s, 110);
+                ctx.fillStyle = '#3b4a58';
+                ctx.fillRect(36, 132, s - 72, s - 168);
+                ctx.strokeStyle = '#7d8c99';
+                ctx.lineWidth = 6;
+                ctx.strokeRect(36, 132, s - 72, s - 168);
+                // 黄色アクセントライン
+                ctx.fillStyle = '#c8a846';
+                ctx.fillRect(58, 42, 74, 18);
+                ctx.fillRect(s - 132, 42, 74, 18);
+                // パネル内の赤い計器・文字風マーク
+                ctx.fillStyle = '#2d3944';
+                ctx.fillRect(68, 170, 140, 82);
+                ctx.fillRect(236, 170, 196, 82);
+                ctx.fillStyle = '#a44b45';
+                ctx.fillRect(88, 192, 42, 26);
+                ctx.fillRect(262, 196, 76, 18);
+                // 中央の水平スリット
+                ctx.fillStyle = '#202930';
+                ctx.fillRect(68, 286, s - 136, 14);
+                ctx.fillStyle = '#6d7e8d';
+                ctx.fillRect(68, 326, s - 136, 108);
+            }, 1, 1);
+
+            // マテリアル定義
+            const matPlasterSun = new THREE.MeshStandardMaterial({ map: texPlasterSun, roughness: 0.9 });
+            const matPlasterShade = new THREE.MeshStandardMaterial({ map: texPlasterShade, roughness: 0.92 });
+            const matRedWood = new THREE.MeshStandardMaterial({ map: texRedWood, roughness: 0.78 });
+            const matDarkTrim = new THREE.MeshStandardMaterial({ map: texDarkTrim, roughness: 0.82 });
+            const matCourtyard = new THREE.MeshStandardMaterial({ map: texCourtyard, roughness: 0.92 });
+            const matGrass = new THREE.MeshStandardMaterial({ color: 0x3b4d2b, roughness: 0.96 });
+            const matBrickPatch = new THREE.MeshStandardMaterial({ map: texBrickPatch, roughness: 0.9 });
+            const matBSiteBox = new THREE.MeshStandardMaterial({ map: texBSiteBox, roughness: 0.65, metalness: 0.28 });
+            const matBSiteMetal = new THREE.MeshStandardMaterial({ color: 0x5c6873, roughness: 0.6, metalness: 0.35 });
+            const matBSiteFloor = new THREE.MeshStandardMaterial({ color: 0x7c7468, roughness: 0.85 });
+            const matBSiteDark = new THREE.MeshStandardMaterial({ color: 0x1c242b, roughness: 0.8 });
+            const matRadianite = new THREE.MeshStandardMaterial({ color: 0x1e6b58, roughness: 0.45, metalness: 0.3 });
+
+            // --- 地面（コートヤード＋Bサイト床） ---
+            const ground = new THREE.Mesh(new THREE.PlaneGeometry(34, 34), matCourtyard);
+            ground.rotation.x = -Math.PI / 2;
+            ground.position.set(0, 0, -2);
+            ground.receiveShadow = true;
+            scene.add(ground);
+
+            const bSiteFloor = new THREE.Mesh(new THREE.PlaneGeometry(14, 14), matBSiteFloor);
+            bSiteFloor.rotation.x = -Math.PI / 2;
+            bSiteFloor.position.set(0, 0.01, -9.2);
+            bSiteFloor.receiveShadow = true;
+            scene.add(bSiteFloor);
+
+            // 足元の草帯（写真下端の濃い緑の草を再現）
+            const grassStripFront = new THREE.Mesh(new THREE.BoxGeometry(11, 0.06, 2.2), matGrass);
+            grassStripFront.position.set(0, 0.02, -0.6);
+            grassStripFront.receiveShadow = true;
+            scene.add(grassStripFront);
+
+            // 立体的な草の束
+            for (let i = 0; i < 36; i++) {
+                const gx = (Math.random() - 0.5) * 8.6;
+                if (Math.abs(gx) < 1.35) continue;
+                const gz = -1.6 + (Math.random() - 0.5) * 1.4;
+                const tuft = new THREE.Mesh(
+                    new THREE.ConeGeometry(0.06 + Math.random() * 0.05, 0.22 + Math.random() * 0.16, 5),
+                    matGrass
+                );
+                tuft.position.set(gx, 0.11, gz);
+                tuft.rotation.z = (Math.random() - 0.5) * 0.35;
+                scene.add(tuft);
+            }
+
+            // --- 正面の漆喰壁（中央にBサイト入口の開口部あり） ---
+            const frontWallLeft = new THREE.Mesh(new THREE.BoxGeometry(8.0, 9.0, 0.7), matPlasterShade);
+            frontWallLeft.position.set(-5.65, 4.5, -2.5);
+            frontWallLeft.castShadow = true;
+            frontWallLeft.receiveShadow = true;
+            scene.add(frontWallLeft);
+
+            const frontWallRight = new THREE.Mesh(new THREE.BoxGeometry(8.0, 9.0, 0.7), matPlasterShade);
+            frontWallRight.position.set(5.65, 4.5, -2.5);
+            frontWallRight.castShadow = true;
+            frontWallRight.receiveShadow = true;
+            scene.add(frontWallRight);
+
+            const frontWallTop = new THREE.Mesh(new THREE.BoxGeometry(4.0, 4.8, 0.7), matPlasterShade);
+            frontWallTop.position.set(0, 6.75, -2.5);
+            frontWallTop.castShadow = true;
+            frontWallTop.receiveShadow = true;
+            scene.add(frontWallTop);
+
+            // 門左側の剥がれた露出レンガパッチ（写真の白いレンガ模様）
+            const brickPatchLeft = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.45, 0.08), matBrickPatch);
+            brickPatchLeft.position.set(-2.35, 3.32, -2.13);
+            scene.add(brickPatchLeft);
+
+            // --- 中央のブータン風 赤茶色木製門（写真準拠の重厚デザイン） ---
+            const gateGroup = new THREE.Group();
+            gateGroup.position.set(0, 0, -2.02);
+            scene.add(gateGroup);
+
+            // 左右の太い門柱
+            const leftPillar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 4.35, 0.78), matRedWood);
+            leftPillar.position.set(-1.72, 2.175, 0);
+            leftPillar.castShadow = true;
+            leftPillar.receiveShadow = true;
+            gateGroup.add(leftPillar);
+
+            const rightPillar = new THREE.Mesh(new THREE.BoxGeometry(0.72, 4.35, 0.78), matRedWood);
+            rightPillar.position.set(1.72, 2.175, 0);
+            rightPillar.castShadow = true;
+            rightPillar.receiveShadow = true;
+            gateGroup.add(rightPillar);
+
+            // 上部まぐさ（3段の段差軒）
+            const lintelLower = new THREE.Mesh(new THREE.BoxGeometry(4.25, 0.56, 0.90), matRedWood);
+            lintelLower.position.set(0, 4.18, 0.04);
+            lintelLower.castShadow = true;
+            gateGroup.add(lintelLower);
+
+            const lintelMid = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.34, 1.06), matRedWood);
+            lintelMid.position.set(0, 4.62, 0.08);
+            lintelMid.castShadow = true;
+            gateGroup.add(lintelMid);
+
+            const lintelTop = new THREE.Mesh(new THREE.BoxGeometry(5.05, 0.30, 1.24), matRedWood);
+            lintelTop.position.set(0, 4.94, 0.12);
+            lintelTop.castShadow = true;
+            gateGroup.add(lintelTop);
+
+            // 写真のように横に並ぶ11個の四角い歯飾り（デンティル）
+            for (let i = -5; i <= 5; i++) {
+                const dentil = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.14), matDarkTrim);
+                dentil.position.set(i * 0.41, 4.63, 0.62);
+                gateGroup.add(dentil);
+            }
+
+            // 門内側の持ち送り（曲線風ブラケット）
+            const innerArchTop = new THREE.Mesh(new THREE.BoxGeometry(2.74, 0.24, 0.45), matRedWood);
+            innerArchTop.position.set(0, 3.80, 0.12);
+            gateGroup.add(innerArchTop);
+
+            const leftBracket = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.42), matRedWood);
+            leftBracket.position.set(-1.22, 3.60, 0.12);
+            gateGroup.add(leftBracket);
+
+            const rightBracket = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.38, 0.42), matRedWood);
+            rightBracket.position.set(1.22, 3.60, 0.12);
+            gateGroup.add(rightBracket);
+
+            // --- 左右の手前建物（左：日陰壁 / 右：日向クリームイエロー壁＋濃赤茶木枠） ---
+            // 左手前建物
+            const leftBldg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 8.2, 11.5), matPlasterShade);
+            leftBldg.position.set(-5.0, 4.1, 3.2);
+            leftBldg.castShadow = true;
+            leftBldg.receiveShadow = true;
+            scene.add(leftBldg);
+
+            // 左壁の赤茶木枠フレーム
+            const leftTrimBot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 9.0), matDarkTrim);
+            leftTrimBot.position.set(-4.36, 1.85, 3.0);
+            scene.add(leftTrimBot);
+
+            const leftTrimTop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 9.0), matDarkTrim);
+            leftTrimTop.position.set(-4.36, 4.95, 3.0);
+            scene.add(leftTrimTop);
+
+            const leftTrimPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.2, 0.24), matDarkTrim);
+            leftTrimPost.position.set(-4.36, 3.4, -0.35);
+            scene.add(leftTrimPost);
+
+            // 右手前建物（暖かな日向クリームイエロー）
+            const rightBldg = new THREE.Mesh(new THREE.BoxGeometry(1.2, 8.2, 11.5), matPlasterSun);
+            rightBldg.position.set(5.0, 4.1, 3.2);
+            rightBldg.castShadow = true;
+            rightBldg.receiveShadow = true;
+            scene.add(rightBldg);
+
+            // 右壁の濃い赤茶フレーム＆上部格子窓・軒
+            const rightTrimBot = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.24, 9.0), matDarkTrim);
+            rightTrimBot.position.set(4.36, 1.65, 3.0);
+            scene.add(rightTrimBot);
+
+            const rightTrimTop = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.28, 9.0), matDarkTrim);
+            rightTrimTop.position.set(4.36, 4.85, 3.0);
+            scene.add(rightTrimTop);
+
+            const rightTrimPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 4.8, 0.24), matDarkTrim);
+            rightTrimPost.position.set(4.36, 3.25, -0.35);
+            scene.add(rightTrimPost);
+
+            const rightEave = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.28, 9.6), matRedWood);
+            rightEave.position.set(3.92, 5.95, 3.0);
+            rightEave.rotation.z = 0.14;
+            scene.add(rightEave);
+
+            // 右壁上部格子窓
+            for (let wz = 0.6; wz <= 3.6; wz += 0.9) {
+                const winFrame = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.95, 0.56), matDarkTrim);
+                winFrame.position.set(4.36, 5.42, wz);
+                scene.add(winFrame);
+                const winGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.76, 0.38), matBSiteDark);
+                winGlass.position.set(4.35, 5.42, wz);
+                scene.add(winGlass);
+            }
+
+            // 背後壁（振り返ったとき用）
+            const backWall = new THREE.Mesh(new THREE.BoxGeometry(12, 8, 0.8), matPlasterShade);
+            backWall.position.set(0, 4, 10.2);
+            backWall.receiveShadow = true;
+            scene.add(backWall);
+
+            // --- 門の奥：Bサイト内部構造（写真の構図そのまま） ---
+            const bSiteBackWall = new THREE.Mesh(new THREE.BoxGeometry(14, 9, 0.8), matPlasterShade);
+            bSiteBackWall.position.set(0, 4.5, -14.2);
+            bSiteBackWall.receiveShadow = true;
+            scene.add(bSiteBackWall);
+
+            const bSiteCeiling = new THREE.Mesh(new THREE.BoxGeometry(14, 0.6, 12.5), matBSiteDark);
+            bSiteCeiling.position.set(0, 7.6, -8.5);
+            scene.add(bSiteCeiling);
+
+            // Bサイト中央の大型ブルーグレー計器ボックス
+            const centerBox = new THREE.Mesh(new THREE.BoxGeometry(2.65, 2.05, 2.35), matBSiteBox);
+            centerBox.position.set(0.35, 1.025, -9.0);
+            centerBox.castShadow = true;
+            centerBox.receiveShadow = true;
+            scene.add(centerBox);
+
+            // 左奥の補助金属ボックス
+            const leftAuxBox = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.65, 1.6), matBSiteMetal);
+            leftAuxBox.position.set(-1.95, 0.825, -9.5);
+            leftAuxBox.castShadow = true;
+            scene.add(leftAuxBox);
+
+            // 上部キャットウォーク（ロフト床＋手すり＋ドラム缶／クレート）
+            const catwalkFloor = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.28, 2.6), matBSiteMetal);
+            catwalkFloor.position.set(0.1, 3.65, -10.8);
+            catwalkFloor.castShadow = true;
+            scene.add(catwalkFloor);
+
+            const catwalkRail = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.08, 0.08), matBSiteMetal);
+            catwalkRail.position.set(0.1, 4.55, -9.58);
+            scene.add(catwalkRail);
+
+            for (let rx = -2.6; rx <= 2.6; rx += 1.3) {
+                const post = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.9, 0.08), matBSiteMetal);
+                post.position.set(rx, 4.1, -9.58);
+                scene.add(post);
+            }
+
+            const loftDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.72, 14), new THREE.MeshStandardMaterial({ color: 0x3b6878, roughness: 0.55 }));
+            loftDrum.position.set(-0.95, 4.15, -10.35);
+            scene.add(loftDrum);
+
+            const loftCrate = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.55, 0.62), new THREE.MeshStandardMaterial({ color: 0x7c4835, roughness: 0.7 }));
+            loftCrate.position.set(-0.22, 4.06, -10.38);
+            scene.add(loftCrate);
+
+            // Bサイト右奥のラディアナイト箱
+            const radCrate = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), matRadianite);
+            radCrate.position.set(3.2, 0.55, -10.6);
+            scene.add(radCrate);
+
+            // =========================================================================
+            // 4. 一人称武器モデル（デフォルトヴァンダル＋タクティカルグローブ）
+            // =========================================================================
+            const weaponGroup = new THREE.Group();
+            weaponGroup.position.set(0.28, -0.27, -0.52);
+            camera.add(weaponGroup);
+            scene.add(camera);
+
+            const matGunDark = new THREE.MeshStandardMaterial({ color: 0x20252b, roughness: 0.42, metalness: 0.65 });
+            const matGunMid = new THREE.MeshStandardMaterial({ color: 0x353c45, roughness: 0.48, metalness: 0.55 });
+            const matGunAccent = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.5, metalness: 0.5 });
+            const matGlove = new THREE.MeshStandardMaterial({ color: 0x1b2026, roughness: 0.85 });
+
+            // レシーバー本体
+            const receiver = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.088, 0.38), matGunDark);
+            weaponGroup.add(receiver);
+
+            // トップカバー
+            const topCover = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.026, 0.34), matGunMid);
+            topCover.position.set(0, 0.052, 0.01);
+            weaponGroup.add(topCover);
+
+            // ハンドガード＆通気スリット
+            const handguard = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.068, 0.28), matGunMid);
+            handguard.position.set(0, 0.004, -0.32);
+            weaponGroup.add(handguard);
+
+            // バレル＆フラッシュハイダー
+            const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.24, 10), matGunDark);
+            barrel.rotation.x = Math.PI / 2;
+            barrel.position.set(0, 0.012, -0.54);
+            weaponGroup.add(barrel);
+
+            const flashHider = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.014, 0.06, 8), matGunAccent);
+            flashHider.rotation.x = Math.PI / 2;
+            flashHider.position.set(0, 0.012, -0.66);
+            weaponGroup.add(flashHider);
+
+            // リアサイト＆フロントサイト
+            const rearSight = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.024, 0.028), matGunAccent);
+            rearSight.position.set(0, 0.072, 0.12);
+            weaponGroup.add(rearSight);
+
+            const frontSight = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.034, 0.016), matGunAccent);
+            frontSight.position.set(0, 0.056, -0.46);
+            weaponGroup.add(frontSight);
+
+            // バナナマガジン
+            const mag = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.16, 0.068), matGunDark);
+            mag.position.set(0, -0.105, -0.11);
+            mag.rotation.x = 0.22;
+            weaponGroup.add(mag);
+
+            // 左手タクティカルグローブ
+            const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.075, 0.13), matGlove);
+            leftHand.position.set(-0.02, -0.052, -0.30);
+            weaponGroup.add(leftHand);
+
+            // マズルフラッシュ
+            const muzzleFlashMat = new THREE.MeshBasicMaterial({
+                color: 0xffd56b,
+                transparent: true,
+                opacity: 0,
+                depthWrite: false
+            });
+            const muzzleFlash = new THREE.Mesh(new THREE.OctahedronGeometry(0.075, 0), muzzleFlashMat);
+            muzzleFlash.position.set(0, 0.012, -0.71);
+            weaponGroup.add(muzzleFlash);
+
+            // 弾道トレーサー管理
+            const activeTracers = [];
+            function spawnTracer(startPos, endPos) {
+                if (!state.showTracer) return;
+                const dir = new THREE.Vector3().subVectors(endPos, startPos);
+                const len = dir.length();
+                if (len < 0.1) return;
+                const geom = new THREE.CylinderGeometry(0.008, 0.008, len, 6);
+                geom.rotateX(Math.PI / 2);
+                const mat = new THREE.MeshBasicMaterial({
+                    color: 0xffe484,
+                    transparent: true,
+                    opacity: 0.92
+                });
+                const mesh = new THREE.Mesh(geom, mat);
+                mesh.position.copy(startPos).addScaledVector(dir, 0.5);
+                mesh.lookAt(endPos);
+                scene.add(mesh);
+                activeTracers.push({ mesh, life: 0.12, maxLife: 0.12 });
+            }
+
+            // =========================================================================
+            // 5. スリム敵ターゲット＆顔カスタム画像（最大5枚ランダム）
+            // =========================================================================
+            const enemyGroup = new THREE.Group();
+            enemyGroup.visible = false;
+            scene.add(enemyGroup);
+
+            const enemyHitMeshes = [];
+            const matEnemyBody = new THREE.MeshStandardMaterial({
+                color: 0x262f3a,
+                roughness: 0.6,
+                emissive: 0x6b0d17,
+                emissiveIntensity: 0.45
+            });
+            const matEnemyHighlight = new THREE.MeshStandardMaterial({
+                color: 0xff3b4d,
+                emissive: 0xff2238,
+                emissiveIntensity: 0.72,
+                roughness: 0.35
+            });
+
+            function addEnemyPart(geom, mat, pos, zone) {
+                const m = new THREE.Mesh(geom, mat);
+                m.position.set(pos[0], pos[1], pos[2]);
+                m.castShadow = true;
+                m.userData.hitZone = zone;
+                enemyGroup.add(m);
+                enemyHitMeshes.push(m);
+                return m;
+            }
+
+            // スリム体型パーツ
+            const enemyHead = addEnemyPart(new THREE.SphereGeometry(0.145, 16, 16), matEnemyHighlight, [0, 1.56, 0], 'head');
+            addEnemyPart(new THREE.CylinderGeometry(0.052, 0.058, 0.10, 10), matEnemyBody, [0, 1.41, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.32, 0.52, 0.17), matEnemyBody, [0, 1.11, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.40, 0.11, 0.18), matEnemyHighlight, [0, 1.32, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.10, 0.48, 0.11), matEnemyBody, [-0.22, 1.07, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.10, 0.48, 0.11), matEnemyBody, [0.22, 1.07, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.12, 0.80, 0.13), matEnemyBody, [-0.095, 0.43, 0], 'body');
+            addEnemyPart(new THREE.BoxGeometry(0.12, 0.80, 0.13), matEnemyBody, [0.095, 0.43, 0], 'body');
+
+            // 顔カスタム画像用プレート（ヘッドショット判定付き）
+            const facePlateMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true });
+            const facePlate = new THREE.Mesh(new THREE.PlaneGeometry(0.32, 0.32), facePlateMat);
+            facePlate.position.set(0, 1.56, 0.152);
+            facePlate.visible = false;
+            facePlate.userData.hitZone = 'head';
+            enemyGroup.add(facePlate);
+            enemyHitMeshes.push(facePlate);
+
+            const faceBorder = new THREE.Mesh(
+                new THREE.PlaneGeometry(0.355, 0.355),
+                new THREE.MeshBasicMaterial({ color: 0xff3b4d })
+            );
+            faceBorder.position.set(0, 1.56, 0.148);
+            faceBorder.visible = false;
+            enemyGroup.add(faceBorder);
+
+            function applyRandomEnemyFace() {
+                const validFaces = state.customFaces.filter(Boolean);
+                if (validFaces.length === 0) {
+                    facePlate.visible = false;
+                    faceBorder.visible = false;
+                    enemyHead.visible = true;
+                    return;
+                }
+                const chosen = validFaces[Math.floor(Math.random() * validFaces.length)];
+                facePlateMat.map = chosen.texture;
+                facePlateMat.needsUpdate = true;
+                facePlate.visible = true;
+                faceBorder.visible = true;
+                enemyHead.visible = true;
+            }
+
+            // 顔カスタムスロットUI管理
+            const faceSlotsGrid = document.getElementById('face-slots-grid');
+            const faceCountBadge = document.getElementById('face-count-badge');
+            const inputFaceSingle = document.getElementById('input-face-single');
+            const inputFaceMulti = document.getElementById('input-face-multi');
+            let pendingFaceSlotIdx = 0;
+
+            function loadFaceImageToSlot(file, slotIdx) {
+                if (!file || slotIdx < 0 || slotIdx >= 5) return;
+                const reader = new FileReader();
+                reader.onload = (ev) => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const size = 256;
+                        const c = document.createElement('canvas');
+                        c.width = size;
+                        c.height = size;
+                        const ctx = c.getContext('2d');
+                        const minSide = Math.min(img.width, img.height);
+                        const sx = (img.width - minSide) / 2;
+                        const sy = (img.height - minSide) / 2;
+                        ctx.drawImage(img, sx, sy, minSide, minSide, 0, 0, size, size);
+                        const dataUrl = c.toDataURL('image/png');
+                        const tex = new THREE.CanvasTexture(c);
+                        tex.encoding = THREE.sRGBEncoding;
+
+                        if (state.customFaces[slotIdx] && state.customFaces[slotIdx].texture) {
+                            state.customFaces[slotIdx].texture.dispose();
+                        }
+                        state.customFaces[slotIdx] = { dataUrl, texture: tex };
+                        renderFaceSlots();
+                    };
+                    img.src = ev.target.result;
+                };
+                reader.readAsDataURL(file);
+            }
+
+            function renderFaceSlots() {
+                faceSlotsGrid.innerHTML = '';
+                let count = 0;
+                state.customFaces.forEach((entry, idx) => {
+                    if (entry) count++;
+                    const slotBtn = document.createElement('div');
+                    slotBtn.className = 'relative aspect-square rounded-lg border overflow-hidden cursor-pointer flex items-center justify-center transition ' +
+                        (entry ? 'border-cyan-400/70 bg-slate-900' : 'border-dashed border-slate-600 bg-slate-900/60 hover:border-slate-400');
+
+                    if (entry) {
+                        slotBtn.innerHTML = `
+                            <img src="${entry.dataUrl}" alt="face ${idx + 1}" class="w-full h-full object-cover">
+                            <button type="button" data-remove="${idx}" class="absolute top-0.5 right-0.5 w-4 h-4 rounded-full bg-slate-950/85 text-rose-400 text-[10px] font-bold flex items-center justify-center hover:bg-rose-600 hover:text-white cursor-pointer">×</button>
+                        `;
+                    } else {
+                        slotBtn.innerHTML = `<span class="text-[11px] font-tech text-slate-500">#${idx + 1}</span>`;
+                    }
+
+                    slotBtn.addEventListener('click', (e) => {
+                        const removeBtn = e.target.closest('[data-remove]');
+                        if (removeBtn) {
+                            e.stopPropagation();
+                            const rIdx = parseInt(removeBtn.dataset.remove, 10);
+                            if (state.customFaces[rIdx] && state.customFaces[rIdx].texture) {
+                                state.customFaces[rIdx].texture.dispose();
+                            }
+                            state.customFaces[rIdx] = null;
+                            renderFaceSlots();
+                            return;
+                        }
+                        pendingFaceSlotIdx = idx;
+                        inputFaceSingle.value = '';
+                        inputFaceSingle.click();
+                    });
+
+                    faceSlotsGrid.appendChild(slotBtn);
+                });
+                faceCountBadge.textContent = `${count} / 5 登録中`;
+                faceCountBadge.className = `text-[10px] font-tech px-1.5 py-0.5 rounded border ${
+                    count > 0 ? 'bg-cyan-500/20 border-cyan-500/50 text-cyan-300' : 'bg-slate-900 border-slate-700 text-slate-400'
+                }`;
+            }
+
+            inputFaceSingle.addEventListener('change', (e) => {
+                if (e.target.files && e.target.files[0]) {
+                    loadFaceImageToSlot(e.target.files[0], pendingFaceSlotIdx);
+                }
+            });
+
+            document.getElementById('btn-face-multi').addEventListener('click', () => {
+                inputFaceMulti.value = '';
+                inputFaceMulti.click();
+            });
+
+            inputFaceMulti.addEventListener('change', (e) => {
+                const files = Array.from(e.target.files || []).slice(0, 5);
+                let cursor = 0;
+                files.forEach((f) => {
+                    while (cursor < 5 && state.customFaces[cursor] !== null) cursor++;
+                    const targetIdx = cursor < 5 ? cursor : (files.indexOf(f) % 5);
+                    loadFaceImageToSlot(f, targetIdx);
+                    cursor++;
+                });
+            });
+
+            document.getElementById('btn-face-clear').addEventListener('click', () => {
+                state.customFaces.forEach((entry) => {
+                    if (entry && entry.texture) entry.texture.dispose();
+                });
+                state.customFaces = [null, null, null, null, null];
+                renderFaceSlots();
+            });
+
+            // =========================================================================
+            // 6. フラッシュ弾3Dメッシュ（小型コア＋ハロー＋スターフレア）
+            // =========================================================================
+            const flashGroup = new THREE.Group();
+            flashGroup.visible = false;
+            scene.add(flashGroup);
+
+            const flashCoreMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+            const flashCore = new THREE.Mesh(new THREE.SphereGeometry(0.11, 16, 16), flashCoreMat);
+            flashGroup.add(flashCore);
+
+            const flashHaloMat = new THREE.MeshBasicMaterial({
+                color: 0xf97316,
+                transparent: true,
+                opacity: 0.55,
+                depthWrite: false
+            });
+            const flashHalo = new THREE.Mesh(new THREE.SphereGeometry(0.21, 16, 16), flashHaloMat);
+            flashGroup.add(flashHalo);
+
+            // 回転スターフレア
+            const flareMat = new THREE.MeshBasicMaterial({
+                color: 0xffffff,
+                transparent: true,
+                opacity: 0.78,
+                side: THREE.DoubleSide,
+                depthWrite: false
+            });
+            const flare1 = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.06), flareMat);
+            const flare2 = new THREE.Mesh(new THREE.PlaneGeometry(0.06, 0.55), flareMat);
+            flashGroup.add(flare1);
+            flashGroup.add(flare2);
+
+            const flashPointLight = new THREE.PointLight(0xffffff, 2.2, 10);
+            flashGroup.add(flashPointLight);
+
+            // =========================================================================
+            // 7. フィードバック・特別演出・画面隅ランダム褒め言葉
+            // =========================================================================
+            let milestoneFadeTimeout = null;
+
+            const PRAISE_MESSAGES = [
+                'ナイスワンタップ！その調子！',
+                'えぐいエイム！！最高！',
+                '反応速度バケモンすぎ！',
+                '今の避け方プロ並み！',
+                '完璧なストッピング！美しい！',
+                '神エイム降臨してる！',
+                'その集中力、マジでかっこいい！',
+                'レディアントの才能あるよ！',
+                '気持ちいい一発！どんどん行こう！',
+                '今の動き、完全に仕上がってる！',
+                '味方も沸いてるよ！ナイスキル！',
+                'フラッシュなんて怖くないね！',
+                '自信持って撃ててる！いい感じ！',
+                'うますぎて笑えてきた！',
+                '次も絶対いける！リズム最高！',
+                '手が温まってきたね！止まらない！',
+                '完璧すぎて言葉が出ない！',
+                'ナイスすぎる！自分を褒めていいよ！',
+                '頭しか見えてない！キレッキレ！',
+                '今のフリック、芸術点100点！'
+            ];
+
+            const ACE_PRAISE_MESSAGES = [
+                '無双状態突入！誰にも止められない！',
+                'ゾーン入ってる！！神プレイ連発！',
+                '異次元の強さ！記録更新狙おう！',
+                '最高にノッてる！このまま駆け抜けろ！',
+                '化け物級の安定感！プロもびっくり！'
+            ];
+
+            const PRAISE_CORNERS = [
+                'top-28 left-5 sm:left-8',
+                'top-28 right-5 sm:right-8',
+                'bottom-16 left-5 sm:left-8',
+                'bottom-16 right-5 sm:right-8'
+            ];
+
+            let lastPraiseCornerIdx = -1;
+            let lastPraiseMsg = '';
+
+            function showKillPraise(streak) {
+                if (!praiseContainer) return;
+                const pool = streak >= 5
+                    ? PRAISE_MESSAGES.concat(ACE_PRAISE_MESSAGES)
+                    : PRAISE_MESSAGES;
+
+                let msg = pool[Math.floor(Math.random() * pool.length)];
+                if (msg === lastPraiseMsg && pool.length > 1) {
+                    msg = pool[(pool.indexOf(msg) + 1) % pool.length];
+                }
+                lastPraiseMsg = msg;
+
+                let cornerIdx = Math.floor(Math.random() * PRAISE_CORNERS.length);
+                if (cornerIdx === lastPraiseCornerIdx) {
+                    cornerIdx = (cornerIdx + 1 + Math.floor(Math.random() * (PRAISE_CORNERS.length - 1))) % PRAISE_CORNERS.length;
+                }
+                lastPraiseCornerIdx = cornerIdx;
+
+                const isHot = streak >= 5;
+                const badgeEl = document.createElement('div');
+                badgeEl.className = `fixed ${PRAISE_CORNERS[cornerIdx]} animate-praise px-4 py-2.5 rounded-xl backdrop-blur-md shadow-xl border ${
+                    isHot
+                        ? 'bg-slate-900/90 border-amber-400/70 text-amber-200'
+                        : 'bg-slate-900/85 border-emerald-400/60 text-emerald-200'
+                }`;
+                badgeEl.innerHTML = `
+                    <div class="text-[10px] font-tech font-bold tracking-widest uppercase ${isHot ? 'text-amber-400' : 'text-cyan-400'}">
+                        ${isHot ? `🔥 STREAK ×${streak}` : `✨ NICE KILL #${streak}`}
+                    </div>
+                    <div class="text-sm sm:text-base font-black text-white mt-0.5 whitespace-nowrap drop-shadow-[0_1px_4px_rgba(0,0,0,0.85)]">
+                        ${msg}
+                    </div>
+                `;
+
+                praiseContainer.innerHTML = '';
+                praiseContainer.appendChild(badgeEl);
+            }
+
+            function triggerMilestoneEffect(streak) {
+                const cfg = MILESTONE_CONFIGS[streak];
+                if (!cfg) return;
+
+                if (milestoneFadeTimeout) clearTimeout(milestoneFadeTimeout);
+                milestoneOverlay.style.boxShadow = `inset 0 0 ${45 + cfg.tier * 9}px ${cfg.glow}`;
+                milestoneOverlay.classList.toggle('animate-rainbow', Boolean(cfg.rainbow));
+                milestoneOverlay.style.opacity = '1';
+
+                milestoneBannerContainer.innerHTML = '';
+                const banner = document.createElement('div');
+                banner.className = `animate-milestone-banner bg-slate-950/90 backdrop-blur-md border-2 ${cfg.borderClass} rounded-2xl px-7 py-3.5 text-center shadow-2xl ${cfg.rainbow ? 'animate-rainbow' : ''}`;
+                banner.innerHTML = `
+                    <div class="text-[11px] font-tech font-bold tracking-[0.25em] uppercase ${cfg.textClass}">${cfg.sub}</div>
+                    <div class="text-2xl sm:text-4xl font-black font-tech tracking-wider text-white mt-0.5 whitespace-nowrap">${cfg.title}</div>
+                `;
+                milestoneBannerContainer.appendChild(banner);
+
+                milestoneFadeTimeout = setTimeout(() => {
+                    milestoneOverlay.style.opacity = '0';
+                }, 1750);
+            }
+
+            function showFeedback(text, colorClass) {
+                feedbackContainer.innerHTML = '';
+                const el = document.createElement('div');
+                el.className = `animate-feedback font-tech font-black text-2xl sm:text-3xl tracking-wider whitespace-nowrap drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)] ${colorClass}`;
+                el.textContent = text;
+                feedbackContainer.appendChild(el);
+            }
+
+            function setStatusBanner(text, colorClass = 'text-slate-200') {
+                const el = document.getElementById('hud-status-banner');
+                el.textContent = text;
+                el.className = `bg-slate-900/85 border border-slate-700 px-5 py-1.5 rounded-full text-sm font-bold tracking-wide shadow-lg ${colorClass}`;
+            }
+
+            // =========================================================================
+            // 8. 感度・環境補正・UI更新
+            // =========================================================================
+            function getEffectiveMultiplier() {
+                const dpr = window.devicePixelRatio || 1;
+                let scaleMult = 1.0;
+                if (state.scaleMode === 'auto_mul') scaleMult = dpr;
+                else if (state.scaleMode === 'auto_div') scaleMult = 1 / dpr;
+                else if (state.scaleMode !== 'none') scaleMult = parseFloat(state.scaleMode) || 1.0;
+
+                // Raw Inputが有効な環境ではOSポインター速度が乗らないため補正しない
+                const winComp = state.isRawInput ? 1.0 : (1.0 / (state.winSpeed || 1.0));
+                return scaleMult * winComp * state.calibMultiplier;
+            }
+
+            function updateSensitivityUI() {
+                const edpi = state.sens * state.dpi;
+                const cm360 = (360 / (edpi * VALORANT_YAW)) * 2.54;
+                const cm180 = cm360 / 2;
+
+                document.getElementById('calc-cm180').textContent = `${cm180.toFixed(2)} cm`;
+                document.getElementById('calc-cm360').textContent = `360°: ${cm360.toFixed(2)} cm`;
+                document.getElementById('calc-edpi').textContent = Math.round(edpi);
+                document.getElementById('calc-calib-mult').textContent = `×${getEffectiveMultiplier().toFixed(3)}`;
+                document.getElementById('hud-sens-info').textContent = `SENS: ${state.sens.toFixed(3)} | 180°: ${cm180.toFixed(2)} cm`;
+
+                const dpr = window.devicePixelRatio || 1;
+                const modeLabel = state.isRawInput ? 'RAW' : (state.isPointerLocked ? 'LOCK' : '待機');
+                document.getElementById('env-info-badge').textContent = `DPR: ${dpr.toFixed(2)} | ${modeLabel}`;
+            }
+
+            function updateHudStats() {
+                document.getElementById('hud-score').textContent = state.score;
+                document.getElementById('hud-best').textContent = state.bestScore;
+                const rate = state.totalFlashes > 0 ? Math.round((state.dodgedFlashes / state.totalFlashes) * 100) : 0;
+                document.getElementById('hud-rate').textContent = `${rate}%`;
+            }
+
+            function updateAgentAndDirHud() {
+                const ag = AGENT_CONFIGS[state.agent];
+                document.getElementById('hud-agent-name').innerHTML = `
+                    <span class="w-2.5 h-2.5 rounded-full inline-block" style="background-color:${ag.hex}"></span>
+                    ${ag.name}
+                `;
+                const dcfg = DIRECTION_CONFIGS[state.spawnDir];
+                const badge = document.getElementById('hud-dir-badge');
+                badge.textContent = dcfg.label;
+                badge.className = `px-1.5 py-0.5 text-[10px] font-tech font-bold rounded border ${dcfg.badgeClass}`;
+                document.getElementById('dir-desc-text').textContent = dcfg.desc;
+            }
+
+            // =========================================================================
+            // 9. フラッシュ生成・軌道・起爆判定・敵出現
+            // =========================================================================
+            function enterCooldown(delay) {
+                state.phase = 'COOLDOWN';
+                state.phaseTimer = 0;
+                state.nextSpawnDelay = delay;
+                enemyGroup.visible = false;
+                flashGroup.visible = false;
+                state.currentFlash = null;
+                setStatusBanner('Bサイト入口中央に置きエイムして待機...');
+            }
+
+            function spawnFlash() {
+                const pool = ['phoenix', 'yoru', 'breach', 'kayo'];
+                const chosenKey = state.agent === 'random'
+                    ? pool[Math.floor(Math.random() * pool.length)]
+                    : state.agent;
+                const cfg = AGENT_CONFIGS[chosenKey];
+
+                let side = 1;
+                if (state.spawnDir === 'left') side = -1;
+                else if (state.spawnDir === 'right') side = 1;
+                else side = Math.random() < 0.5 ? -1 : 1;
+
+                // 起爆位置のランダム揺らぎ
+                const randX = (Math.random() - 0.5) * 0.65;
+                const randY = (Math.random() - 0.5) * 0.45;
+                const randZ = (Math.random() - 0.5) * 0.7;
+
+                let p0, p1, p2, bouncePt = null;
+
+                if (chosenKey === 'phoenix') {
+                    // 柱の完全な死角から二次ベジェ曲線で鋭く曲がり込むカーブボール
+                    p0 = new THREE.Vector3(side * 2.55, 1.85, -3.15);
+                    p1 = new THREE.Vector3(side * 2.15, 2.05, -0.55);
+                    p2 = new THREE.Vector3(side * (0.55 + Math.random() * 0.75) + randX * 0.4, 1.95 + randY, 0.35 + randZ);
+                } else if (chosenKey === 'yoru') {
+                    // 柱横から手前の地面へ斜めに投げ込まれ、バウンド後に中央寄りへ跳ね上がる
+                    p0 = new THREE.Vector3(side * 1.95, 1.95, -2.85);
+                    bouncePt = new THREE.Vector3(side * (0.85 + Math.random() * 0.5), 0.14, -0.45 + randZ * 0.5);
+                    p2 = new THREE.Vector3(side * (0.15 + Math.random() * 0.65) + randX * 0.6, 1.75 + randY, 1.15 + randZ);
+                    p1 = bouncePt;
+                } else if (chosenKey === 'breach') {
+                    // 左右の門柱を貫通して壁抜き閃光
+                    p0 = new THREE.Vector3(side * 1.38, 1.85 + randY * 0.6, -1.56);
+                    p1 = p0.clone();
+                    p2 = p0.clone();
+                } else {
+                    // KAY/O：壁際の低い位置からふわっと下手投げポップフラッシュ
+                    p0 = new THREE.Vector3(side * 1.85, 0.85, -2.65);
+                    p1 = new THREE.Vector3(side * 1.25, 2.65 + randY * 0.5, -0.65);
+                    p2 = new THREE.Vector3(side * (0.55 + Math.random() * 0.7) + randX * 0.5, 2.05 + randY, 0.65 + randZ);
+                }
+
+                state.currentFlash = {
+                    agent: chosenKey,
+                    cfg,
+                    side,
+                    elapsed: 0,
+                    fuseTime: cfg.fuseTime,
+                    p0, p1, p2, bouncePt,
+                    pos: p0.clone()
+                };
+
+                flashCoreMat.color.setHex(0xffffff);
+                flashHaloMat.color.setHex(cfg.color);
+                flashPointLight.color.setHex(cfg.color);
+                flashGroup.position.copy(p0);
+                flashGroup.scale.setScalar(1);
+                flashGroup.visible = true;
+
+                state.phase = 'FLASH_ACTIVE';
+                state.phaseTimer = 0;
+                setStatusBanner(`⚡ ${cfg.name} 出現！視界を背けて回避！`, 'text-amber-300');
+            }
+
+            function detonateFlash() {
+                const fl = state.currentFlash;
+                if (!fl) return;
+
+                flashGroup.visible = false;
+                state.totalFlashes += 1;
+
+                // カメラの正面ベクトルとフラッシュ方向の内積で被弾判定
+                const camDir = new THREE.Vector3();
+                camera.getWorldDirection(camDir);
+                const toFlash = new THREE.Vector3().subVectors(fl.pos, camera.position).normalize();
+                const dot = camDir.dot(toFlash);
+                const angleDeg = (Math.acos(THREE.MathUtils.clamp(dot, -1, 1)) * 180) / Math.PI;
+
+                // 視界（概ね中心から52度以内）にフラッシュが入っていたら被弾
+                const isBlinded = angleDeg < 52;
+
+                if (isBlinded) {
+                    // 被弾：スコア0リセット＆短いホワイトアウト演出
+                    state.score = 0;
+                    state.blindHoldTimer = fl.cfg.blindDuration * 0.45;
+                    state.blindTotalFade = fl.cfg.blindDuration * 0.55;
+                    state.blindFadeTimer = state.blindTotalFade;
+                    flashOverlay.style.background = `radial-gradient(circle at center, #ffffff 55%, ${fl.cfg.flashColor} 100%)`;
+                    flashOverlay.style.opacity = '1';
+
+                    playSound('miss');
+                    showFeedback('FLASHED! (SCORE RESET)', 'text-rose-400');
+                    updateHudStats();
+                    enterCooldown(1.25);
+                } else {
+                    // 回避成功！
+                    state.dodgedFlashes += 1;
+                    updateHudStats();
+
+                    if (state.flickBack) {
+                        // 正面門奥に敵を出現させる
+                        const ex = (Math.random() - 0.5) * 1.45;
+                        const ez = -4.2 - Math.random() * 1.8;
+                        enemyGroup.position.set(ex, 0, ez);
+                        applyRandomEnemyFace();
+                        enemyGroup.visible = true;
+                        state.phase = 'TARGET_ACTIVE';
+                        state.phaseTimer = 0;
+                        showFeedback('DODGED! SHOOT HEAD!', 'text-cyan-300');
+                    } else {
+                        state.score += 1;
+                        if (state.score > state.bestScore) state.bestScore = state.score;
+                        playSound('kill', state.score);
+                        showKillPraise(state.score);
+                        if (MILESTONE_CONFIGS[state.score]) triggerMilestoneEffect(state.score);
+                        showFeedback('DODGED! +1', 'text-emerald-400');
+                        updateHudStats();
+                        enterCooldown(0.95);
+                    }
+                }
+
+                state.currentFlash = null;
+            }
+
+            // =========================================================================
+            // 10. 射撃＆移動撃ち拡散＆厳格ルール判定
+            // =========================================================================
+            const raycaster = new THREE.Raycaster();
+            const MAX_STRAFE_SPEED = 5.4;
+
+            function handleShoot() {
+                if (!state.isPlaying || state.isCalibrating) return;
+
+                playSound('shoot');
+                state.weaponRecoil = 1.0;
+                state.muzzleTimer = 0.055;
+
+                // ストッピング判定（最大速度の25%以下なら真っ直ぐ飛ぶ）
+                const speedRatio = Math.abs(state.strafeVel) / MAX_STRAFE_SPEED;
+                let spreadX = 0;
+                let spreadY = 0;
+                if (speedRatio > 0.25) {
+                    const err = (speedRatio - 0.25) * 0.28;
+                    spreadX = (Math.random() - 0.5) * 2 * err;
+                    spreadY = (Math.random() - 0.5) * 2 * err;
+                }
+
+                raycaster.setFromCamera(new THREE.Vector2(spreadX, spreadY), camera);
+
+                // 弾道トレーサー描画
+                const muzzleWorld = new THREE.Vector3();
+                muzzleFlash.getWorldPosition(muzzleWorld);
+                let hitPoint = raycaster.ray.origin.clone().addScaledVector(raycaster.ray.direction, 32);
+
+                if (state.phase === 'TARGET_ACTIVE' && enemyGroup.visible) {
+                    const hits = raycaster.intersectObjects(enemyHitMeshes, false);
+                    if (hits.length > 0) {
+                        hitPoint = hits[0].point;
+                        const zone = hits[0].object.userData.hitZone;
+
+                        if (zone === 'head') {
+                            // ヘッドショット1発キル
+                            state.score += 1;
+                            if (state.score > state.bestScore) state.bestScore = state.score;
+                            playSound('kill', state.score);
+                            showKillPraise(state.score);
+                            if (MILESTONE_CONFIGS[state.score]) {
+                                triggerMilestoneEffect(state.score);
+                            }
+                            const isAce = state.score >= 5;
+                            showFeedback(isAce ? `HEADSHOT! ACE ×${state.score}` : 'HEADSHOT! +1', 'text-emerald-400');
+                            updateHudStats();
+                            spawnTracer(muzzleWorld, hitPoint);
+                            enterCooldown(0.95);
+                            return;
+                        } else {
+                            // 胴体ヒットはミス扱い
+                            playSound('miss');
+                            spawnTracer(muzzleWorld, hitPoint);
+                            if (state.strictRule) {
+                                state.score = 0;
+                                updateHudStats();
+                                showFeedback('BODY HIT! (SCORE RESET)', 'text-rose-400');
+                                enterCooldown(1.1);
+                            } else {
+                                showFeedback('BODY HIT (MISS)', 'text-amber-300');
+                            }
+                            return;
+                        }
+                    } else if (state.strictRule) {
+                        // 厳格ルール：敵出現中の外しも即ミス
+                        playSound('miss');
+                        spawnTracer(muzzleWorld, hitPoint);
+                        state.score = 0;
+                        updateHudStats();
+                        showFeedback(speedRatio > 0.25 ? 'MOVING SHOT MISS! (RESET)' : 'MISSED! (SCORE RESET)', 'text-rose-400');
+                        enterCooldown(1.1);
+                        return;
+                    }
+                }
+
+                spawnTracer(muzzleWorld, hitPoint);
+            }
+
+            // =========================================================================
+            // 11. ポインターロック・マウス入力・キャリブレーション・キーボード
+            // =========================================================================
+            function requestLock() {
+                try {
+                    const p = renderer.domElement.requestPointerLock({ unadjustedMovement: true });
+                    if (p && typeof p.then === 'function') {
+                        p.then(() => {
+                            state.isRawInput = true;
+                            updateSensitivityUI();
+                        }).catch(() => {
+                            state.isRawInput = false;
+                            renderer.domElement.requestPointerLock();
+                        });
+                    }
+                } catch (e) {
+                    state.isRawInput = false;
+                    renderer.domElement.requestPointerLock();
+                }
+            }
+
+            document.addEventListener('pointerlockchange', () => {
+                state.isPointerLocked = (document.pointerLockElement === renderer.domElement);
+                if (!state.isPointerLocked) {
+                    state.isRawInput = false;
+                    if (state.isCalibrating) {
+                        cancelCalibration();
+                    } else if (state.isPlaying) {
+                        pauseGame();
+                    }
+                }
+                updateSensitivityUI();
+            });
+
+            document.addEventListener('mousemove', (e) => {
+                if (!state.isPointerLocked) return;
+                const mx = e.movementX || 0;
+                const my = e.movementY || 0;
+                // 高速フリック対応（異常スパイクのみカット）
+                if (Math.abs(mx) > 3000 || Math.abs(my) > 3000) return;
+
+                if (state.isCalibrating) {
+                    state.calibAccumCounts += mx;
+                    calibLiveCounts.textContent = Math.round(Math.abs(state.calibAccumCounts));
+                    return;
+                }
+
+                if (!state.isPlaying) return;
+                const mult = getEffectiveMultiplier();
+                const degPerCount = state.sens * VALORANT_YAW * mult;
+                const radPerCount = (degPerCount * Math.PI) / 180;
+
+                state.yaw -= mx * radPerCount;
+                state.pitch -= my * radPerCount;
+                state.pitch = THREE.MathUtils.clamp(state.pitch, -Math.PI / 2 + 0.05, Math.PI / 2 - 0.05);
+            });
+
+            document.addEventListener('mousedown', (e) => {
+                if (e.button !== 0) return;
+                if (state.isCalibrating && state.isPointerLocked) {
+                    finishCalibration();
+                    return;
+                }
+                if (state.isPlaying && state.isPointerLocked) {
+                    handleShoot();
+                }
+            });
+
+            document.addEventListener('keydown', (e) => {
+                if (e.code === 'KeyA') state.keys.a = true;
+                if (e.code === 'KeyD') state.keys.d = true;
+                if (e.code === 'Escape') {
+                    if (state.isCalibrating) cancelCalibration();
+                    else if (state.isPlaying) pauseGame();
+                }
+            });
+
+            document.addEventListener('keyup', (e) => {
+                if (e.code === 'KeyA') state.keys.a = false;
+                if (e.code === 'KeyD') state.keys.d = false;
+            });
+
+            function startGame() {
+                initAudio();
+                state.isPlaying = true;
+                state.yaw = 0;
+                state.pitch = 0;
+                state.playerX = 0;
+                state.strafeVel = 0;
+                state.keys.a = false;
+                state.keys.d = false;
+                menuOverlay.classList.add('hidden');
+                hud.classList.remove('hidden');
+                hud.classList.add('flex');
+                crosshair.style.display = 'block';
+                updateAgentAndDirHud();
+                updateHudStats();
+                updateSensitivityUI();
+                enterCooldown(1.2);
+                requestLock();
+            }
+
+            function pauseGame() {
+                state.isPlaying = false;
+                state.keys.a = false;
+                state.keys.d = false;
+                state.strafeVel = 0;
+                flashGroup.visible = false;
+                enemyGroup.visible = false;
+                flashOverlay.style.opacity = '0';
+                crosshair.style.display = 'none';
+                hud.classList.add('hidden');
+                hud.classList.remove('flex');
+                menuOverlay.classList.remove('hidden');
+                if (document.pointerLockElement) document.exitPointerLock();
+            }
+
+            // 物理距離キャリブレーション
+            function openCalibration() {
+                state.isCalibrating = false;
+                calibStepSelect.classList.remove('hidden');
+                calibStepMeasure.classList.add('hidden');
+                calibOverlay.classList.remove('hidden');
+                calibOverlay.classList.add('flex');
+            }
+
+            function beginCalibrationMeasure() {
+                state.isCalibrating = true;
+                state.calibAccumCounts = 0;
+                const theoreticalCounts = Math.round((state.calibTargetCm / 2.54) * state.dpi);
+                calibMeasureTitle.textContent = `ちょうど ${state.calibTargetCm} cm 動かしてください`;
+                calibLiveCounts.textContent = '0';
+                calibTargetInfo.textContent = `理論値 (DPI ${state.dpi}): ${theoreticalCounts} counts`;
+                calibStepSelect.classList.add('hidden');
+                calibStepMeasure.classList.remove('hidden');
+                requestLock();
+            }
+
+            function finishCalibration() {
+                const measured = Math.abs(state.calibAccumCounts);
+                state.isCalibrating = false;
+                if (document.pointerLockElement) document.exitPointerLock();
+                calibOverlay.classList.add('hidden');
+                calibOverlay.classList.remove('flex');
+
+                if (measured > 30) {
+                    const expectedCounts = (state.calibTargetCm / 2.54) * state.dpi;
+                    const rawRatio = expectedCounts / measured;
+                    state.calibMultiplier = THREE.MathUtils.clamp(rawRatio, 0.2, 5.0);
+                    updateSensitivityUI();
+                }
+            }
+
+            function cancelCalibration() {
+                state.isCalibrating = false;
+                if (document.pointerLockElement) document.exitPointerLock();
+                calibOverlay.classList.add('hidden');
+                calibOverlay.classList.remove('flex');
+            }
+
+            // =========================================================================
+            // 12. メインアニメーションループ（移動物理・フラッシュ軌道・1秒タイマー）
+            // =========================================================================
+            let lastTime = performance.now();
+
+            function animate(now) {
+                requestAnimationFrame(animate);
+                const dt = Math.min((now - lastTime) / 1000, 0.05);
+                lastTime = now;
+
+                // 弾道トレーサー減衰
+                for (let i = activeTracers.length - 1; i >= 0; i--) {
+                    const tr = activeTracers[i];
+                    tr.life -= dt;
+                    if (tr.life <= 0) {
+                        scene.remove(tr.mesh);
+                        tr.mesh.geometry.dispose();
+                        tr.mesh.material.dispose();
+                        activeTracers.splice(i, 1);
+                    } else {
+                        tr.mesh.material.opacity = (tr.life / tr.maxLife) * 0.9;
+                    }
+                }
+
+                // 武器リコイル＆マズルフラッシュ復帰
+                if (state.weaponRecoil > 0) {
+                    state.weaponRecoil = Math.max(0, state.weaponRecoil - dt * 9.5);
+                }
+                weaponGroup.position.z = -0.52 + state.weaponRecoil * 0.048;
+                weaponGroup.rotation.x = state.weaponRecoil * 0.095;
+
+                if (state.muzzleTimer > 0) {
+                    state.muzzleTimer -= dt;
+                    muzzleFlashMat.opacity = state.muzzleTimer > 0 ? 0.95 : 0;
+                    muzzleFlash.rotation.z += dt * 45;
+                } else {
+                    muzzleFlashMat.opacity = 0;
+                }
+
+                // ホワイトアウト時間更新
+                if (state.blindHoldTimer > 0) {
+                    state.blindHoldTimer -= dt;
+                    flashOverlay.style.opacity = '1';
+                } else if (state.blindFadeTimer > 0) {
+                    state.blindFadeTimer = Math.max(0, state.blindFadeTimer - dt);
+                    flashOverlay.style.opacity = String(state.blindFadeTimer / state.blindTotalFade);
+                }
+
+                if (state.isPlaying) {
+                    // A/D 左右ストレイフ物理（約0.19s線形加速 / 約0.085s高応答ストッピング）
+                    const inputDir = (state.keys.d ? 1 : 0) - (state.keys.a ? 1 : 0);
+                    const accelRate = MAX_STRAFE_SPEED / 0.19;
+                    const stopRate = MAX_STRAFE_SPEED / 0.085;
+
+                    if (inputDir !== 0) {
+                        // 逆方向への切り返し時はブレーキ力も上乗せしてキレを出す
+                        const reversing = (state.strafeVel !== 0 && Math.sign(state.strafeVel) !== inputDir);
+                        const step = (reversing ? stopRate + accelRate * 0.6 : accelRate) * dt;
+                        state.strafeVel = THREE.MathUtils.clamp(
+                            state.strafeVel + inputDir * step,
+                            -MAX_STRAFE_SPEED,
+                            MAX_STRAFE_SPEED
+                        );
+                    } else if (state.strafeVel !== 0) {
+                        const decel = stopRate * dt;
+                        if (Math.abs(state.strafeVel) <= decel) {
+                            state.strafeVel = 0;
+                        } else {
+                            state.strafeVel -= Math.sign(state.strafeVel) * decel;
+                        }
+                    }
+
+                    // コートヤード内の移動範囲制限
+                    state.playerX = THREE.MathUtils.clamp(state.playerX + state.strafeVel * dt, -2.85, 2.85);
+                    if (Math.abs(state.playerX) >= 2.85) state.strafeVel = 0;
+
+                    camera.position.x = state.playerX;
+                    camera.rotation.y = state.yaw;
+                    camera.rotation.x = state.pitch;
+
+                    // YAW表示更新
+                    let yawDeg = Math.round(((-state.yaw * 180) / Math.PI) % 360);
+                    if (yawDeg > 180) yawDeg -= 360;
+                    if (yawDeg < -180) yawDeg += 360;
+                    document.getElementById('hud-yaw-deg').textContent = `${yawDeg}°`;
+
+                    // フェーズ進行
+                    state.phaseTimer += dt;
+
+                    if (state.phase === 'COOLDOWN') {
+                        if (state.phaseTimer >= state.nextSpawnDelay) {
+                            spawnFlash();
+                        }
+                    } else if (state.phase === 'FLASH_ACTIVE' && state.currentFlash) {
+                        const fl = state.currentFlash;
+                        fl.elapsed += dt;
+                        const t = Math.min(fl.elapsed / fl.fuseTime, 1);
+
+                        if (fl.agent === 'phoenix' || fl.agent === 'kayo') {
+                            // 二次ベジェ曲線
+                            const omt = 1 - t;
+                            fl.pos.set(
+                                omt * omt * fl.p0.x + 2 * omt * t * fl.p1.x + t * t * fl.p2.x,
+                                omt * omt * fl.p0.y + 2 * omt * t * fl.p1.y + t * t * fl.p2.y,
+                                omt * omt * fl.p0.z + 2 * omt * t * fl.p1.z + t * t * fl.p2.z
+                            );
+                        } else if (fl.agent === 'yoru') {
+                            // 30%地点で地面バウンド → 残り70%で跳ね上がり
+                            if (t < 0.30) {
+                                const u = t / 0.30;
+                                fl.pos.lerpVectors(fl.p0, fl.bouncePt, u);
+                            } else {
+                                const u = (t - 0.30) / 0.70;
+                                fl.pos.lerpVectors(fl.bouncePt, fl.p2, u);
+                                fl.pos.y += Math.sin(u * Math.PI) * 0.42;
+                            }
+                        } else if (fl.agent === 'breach') {
+                            // 柱表面でわずかに膨張
+                            fl.pos.copy(fl.p0);
+                            flashGroup.scale.setScalar(0.85 + t * 0.65);
+                        }
+
+                        flashGroup.position.copy(fl.pos);
+                        flare1.rotation.z += dt * 11;
+                        flare2.rotation.z += dt * 11;
+                        flashGroup.lookAt(camera.position);
+
+                        if (fl.elapsed >= fl.fuseTime) {
+                            detonateFlash();
+                        }
+                    } else if (state.phase === 'TARGET_ACTIVE') {
+                        // 敵をプレイヤーの方向へ軽く向ける
+                        enemyGroup.lookAt(camera.position.x, 0, camera.position.z);
+
+                        if (state.strictRule) {
+                            const rem = Math.max(0, state.targetTimeLimit - state.phaseTimer);
+                            setStatusBanner(`🎯 敵を頭1発で倒せ！ 残り ${rem.toFixed(2)}s`, rem < 0.35 ? 'text-rose-400' : 'text-amber-300');
+                            if (state.phaseTimer >= state.targetTimeLimit) {
+                                state.score = 0;
+                                playSound('miss');
+                                showFeedback('TIME OVER! (SCORE RESET)', 'text-rose-400');
+                                updateHudStats();
+                                enterCooldown(1.1);
+                            }
+                        } else {
+                            setStatusBanner('🎯 正面の敵をヘッドショットで倒せ！', 'text-cyan-300');
+                        }
+                    }
+                } else {
+                    // メニュー背景時はわずかに待機呼吸
+                    camera.position.set(0, 1.68, 6.2);
+                    camera.rotation.set(0, Math.sin(now * 0.00035) * 0.035, 0);
+                }
+
+                renderer.render(scene, camera);
+            }
+
+            // =========================================================================
+            // 13. UIイベントバインディング
+            // =========================================================================
+            const inputSens = document.getElementById('input-sens');
+            const sliderSens = document.getElementById('slider-sens');
+            const inputDpi = document.getElementById('input-dpi');
+
+            inputSens.addEventListener('input', () => {
+                const v = parseFloat(inputSens.value);
+                if (!isNaN(v) && v > 0) {
+                    state.sens = THREE.MathUtils.clamp(v, 0.01, 5.0);
+                    sliderSens.value = THREE.MathUtils.clamp(state.sens, 0.05, 1.5);
+                    updateSensitivityUI();
+                }
+            });
+
+            sliderSens.addEventListener('input', () => {
+                state.sens = parseFloat(sliderSens.value);
+                inputSens.value = state.sens.toFixed(3);
+                updateSensitivityUI();
+            });
+
+            inputDpi.addEventListener('input', () => {
+                const v = parseInt(inputDpi.value, 10);
+                if (!isNaN(v) && v >= 100) {
+                    state.dpi = THREE.MathUtils.clamp(v, 100, 12800);
+                    updateSensitivityUI();
+                }
+            });
+
+            document.querySelectorAll('.dpi-preset').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    state.dpi = parseInt(btn.dataset.dpi, 10);
+                    inputDpi.value = state.dpi;
+                    updateSensitivityUI();
+                });
+            });
+
+            document.getElementById('select-scale-mode').addEventListener('change', (e) => {
+                state.scaleMode = e.target.value;
+                updateSensitivityUI();
+            });
+
+            document.getElementById('select-win-speed').addEventListener('change', (e) => {
+                state.winSpeed = parseFloat(e.target.value) || 1.0;
+                updateSensitivityUI();
+            });
+
+            // 出現方向選択
+            document.querySelectorAll('[data-dir]').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('[data-dir]').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.spawnDir = btn.dataset.dir;
+                    updateAgentAndDirHud();
+                });
+            });
+
+            // キャラ選択
+            document.querySelectorAll('.agent-card').forEach((card) => {
+                card.addEventListener('click', () => {
+                    document.querySelectorAll('.agent-card').forEach((c) => c.classList.remove('selected'));
+                    card.classList.add('selected');
+                    state.agent = card.dataset.agent;
+                    updateAgentAndDirHud();
+                });
+            });
+
+            // クロスヘア切替
+            document.querySelectorAll('.ch-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.ch-btn').forEach((b) => b.classList.remove('active'));
+                    btn.classList.add('active');
+                    state.crosshair = btn.dataset.ch;
+                    chCross.classList.toggle('hidden', state.crosshair !== 'cross');
+                    chDot.classList.toggle('hidden', state.crosshair !== 'dot');
+                });
+            });
+
+            // 音量スライダー
+            const sliderVolume = document.getElementById('slider-volume');
+            sliderVolume.addEventListener('input', () => {
+                state.volume = parseInt(sliderVolume.value, 10);
+                document.getElementById('val-volume').textContent = `${state.volume}%`;
+                updateMasterVolume();
+            });
+
+            // チェックボックスオプション
+            document.getElementById('opt-flick-back').addEventListener('change', (e) => {
+                state.flickBack = e.target.checked;
+            });
+            document.getElementById('opt-strict-rule').addEventListener('change', (e) => {
+                state.strictRule = e.target.checked;
+            });
+            document.getElementById('opt-tracer').addEventListener('change', (e) => {
+                state.showTracer = e.target.checked;
+            });
+            document.getElementById('opt-sound').addEventListener('change', (e) => {
+                state.sound = e.target.checked;
+                updateMasterVolume();
+            });
+
+            // スタート・ポーズ・リセット
+            document.getElementById('btn-start').addEventListener('click', startGame);
+            document.getElementById('btn-pause').addEventListener('click', pauseGame);
+            document.getElementById('btn-reset-stats').addEventListener('click', () => {
+                state.score = 0;
+                state.bestScore = 0;
+                state.totalFlashes = 0;
+                state.dodgedFlashes = 0;
+                updateHudStats();
+            });
+
+            // キャリブレーションUI
+            document.getElementById('btn-calibrate').addEventListener('click', openCalibration);
+            document.getElementById('btn-calib-cancel').addEventListener('click', cancelCalibration);
+            document.getElementById('btn-calib-begin').addEventListener('click', beginCalibrationMeasure);
+            document.getElementById('btn-calib-reset').addEventListener('click', () => {
+                state.calibMultiplier = 1.0;
+                state.scaleMode = 'none';
+                state.winSpeed = 1.0;
+                document.getElementById('select-scale-mode').value = 'none';
+                document.getElementById('select-win-speed').value = '1.0';
+                updateSensitivityUI();
+            });
+
+            document.querySelectorAll('.calib-dist-btn').forEach((btn) => {
+                btn.addEventListener('click', () => {
+                    document.querySelectorAll('.calib-dist-btn').forEach((b) => {
+                        b.classList.remove('active', 'border-cyan-400', 'bg-cyan-500/20', 'text-white');
+                        b.classList.add('border-slate-600', 'bg-slate-800', 'text-slate-300');
+                    });
+                    btn.classList.add('active', 'border-cyan-400', 'bg-cyan-500/20', 'text-white');
+                    btn.classList.remove('border-slate-600', 'bg-slate-800', 'text-slate-300');
+                    state.calibTargetCm = parseFloat(btn.dataset.cm) || 10.0;
+                });
+            });
+
+            // リサイズ対応
+            window.addEventListener('resize', () => {
+                const w = window.innerWidth;
+                const h = window.innerHeight;
+                camera.aspect = w / h;
+                camera.fov = calcVerticalFov(VALORANT_HFOV, w / h);
+                camera.updateProjectionMatrix();
+                renderer.setSize(w, h);
+                updateSensitivityUI();
+            });
+
+            // 初期表示セットアップ
+            renderFaceSlots();
+            updateSensitivityUI();
+            updateAgentAndDirHud();
+            updateHudStats();
+
+            window.onload = () => {
+                lastTime = performance.now();
+                requestAnimationFrame(animate);
+            };
+        })();
+    </script>
+</body>
+</html>
